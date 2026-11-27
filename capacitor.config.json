@@ -1,0 +1,14 @@
+{
+  "appId": "com.megaview.iptv",
+  "appName": "MegaView",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

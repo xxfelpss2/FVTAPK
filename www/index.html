@@ -1,0 +1,3076 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark" data-theme="red">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#09090b">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>MegaView</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- hls.js para streams .m3u8 com buffer segmentado -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.7/dist/hls.min.js"></script>
+
+    <!-- mpegts.js para streams ao vivo .ts -->
+    <script src="https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.min.js"></script>
+
+    <!-- Fonte Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        dark: { 950: '#09090b', 900: '#101014', 850: '#141419', 800: '#18181c', 700: '#27272a', 600: '#3f3f46' },
+                        brand: {
+                            300: 'rgb(var(--brand-300) / <alpha-value>)',
+                            400: 'rgb(var(--brand-400) / <alpha-value>)',
+                            500: 'rgb(var(--brand-500) / <alpha-value>)',
+                            600: 'rgb(var(--brand-600) / <alpha-value>)',
+                            700: 'rgb(var(--brand-700) / <alpha-value>)'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --brand-300: 252 165 165;
+            --brand-400: 248 113 113;
+            --brand-500: 229 9 20;
+            --brand-600: 193 17 25;
+            --brand-700: 153 27 27;
+        }
+        [data-theme="red"] {
+            --brand-300: 252 165 165;
+            --brand-400: 248 113 113;
+            --brand-500: 229 9 20;
+            --brand-600: 193 17 25;
+            --brand-700: 153 27 27;
+        }
+        [data-theme="blue"] {
+            --brand-300: 125 211 252;
+            --brand-400: 56 189 248;
+            --brand-500: 14 165 233;
+            --brand-600: 2 132 199;
+            --brand-700: 3 105 161;
+        }
+        [data-theme="green"] {
+            --brand-300: 110 231 183;
+            --brand-400: 52 211 153;
+            --brand-500: 16 185 129;
+            --brand-600: 5 150 105;
+            --brand-700: 4 120 87;
+        }
+        [data-theme="indigo"] {
+            --brand-300: 165 180 252;
+            --brand-400: 129 140 248;
+            --brand-500: 99 102 241;
+            --brand-600: 79 70 229;
+            --brand-700: 67 56 202;
+        }
+        [data-theme="amber"] {
+            --brand-300: 252 211 77;
+            --brand-400: 251 191 36;
+            --brand-500: 245 158 11;
+            --brand-600: 217 119 6;
+            --brand-700: 180 83 9;
+        }
+        [data-theme="purple"] {
+            --brand-300: 216 180 254;
+            --brand-400: 192 132 252;
+            --brand-500: 168 85 247;
+            --brand-600: 147 51 234;
+            --brand-700: 126 34 206;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #09090b; }
+        ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        video:focus { outline: none; }
+        body {
+            padding-top: env(safe-area-inset-top, 0px);
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+            -webkit-tap-highlight-color: transparent;
+        }
+    </style>
+</head>
+<body class="bg-dark-950 text-zinc-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden selection:bg-brand-500 selection:text-white">
+
+    <!-- Cabeçalho Translúcido Fixo -->
+    <header class="sticky top-0 h-16 bg-dark-950/85 backdrop-blur-xl border-b border-white/5 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 z-40">
+        <!-- Botão Menu Retrátil + Logo + Abas Principais -->
+        <div class="flex items-center gap-3 sm:gap-4 lg:gap-6 shrink-0">
+            <!-- Botão Hambúrguer para abrir o Menu Seletor Retrátil -->
+            <button id="openDrawerBtn" type="button" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-dark-900 hover:bg-dark-800 border border-dark-800 hover:border-brand-500/60 text-zinc-100 text-xs font-semibold transition-all active:scale-95 shadow-sm" title="Abrir menu de busca e categorias">
+                <svg class="w-4 h-4 text-brand-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                </svg>
+                <span class="hidden md:inline">Menu</span>
+            </button>
+
+            <button id="brandHomeBtn" type="button" class="flex items-center gap-2.5 text-left group">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center shadow-lg shadow-brand-500/25 group-hover:scale-105 transition-transform">
+                    <svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                </div>
+                <div>
+                    <span class="text-base font-extrabold tracking-tight text-white block leading-none">MegaView</span>
+                </div>
+            </button>
+
+            <!-- Navegação Desktop -->
+            <nav class="hidden lg:flex items-center gap-1 bg-dark-900/90 p-1 rounded-xl border border-dark-800">
+                <button type="button" data-nav="all" class="nav-tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 text-white shadow transition-all">Todos</button>
+                <button type="button" data-nav="live" class="nav-tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition-all">Ao Vivo</button>
+                <button type="button" data-nav="movie" class="nav-tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition-all">Filmes</button>
+                <button type="button" data-nav="series" class="nav-tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition-all">Séries</button>
+            </nav>
+        </div>
+
+        <!-- Busca Instantânea -->
+        <div class="flex-1 max-w-md mx-1 sm:mx-2">
+            <div class="relative">
+                <svg class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                </svg>
+                <input type="text" id="searchInput" placeholder="Buscar filmes, séries, canais..." class="w-full bg-dark-900/90 border border-dark-800 focus:border-brand-500 rounded-xl pl-9 pr-8 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none transition-colors">
+                <button id="clearSearchBtn" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-0.5" title="Limpar busca">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Controles Direitos: Botão Redondo de Motor e Configurações -->
+        <div class="flex items-center gap-2 shrink-0">
+            <!-- Botão Redondo Único para Alternar Motor -->
+            <button id="cycleEngineBtn" type="button" class="w-9 h-9 rounded-full bg-dark-900 hover:bg-dark-800 border border-dark-700 hover:border-brand-500 text-brand-400 flex items-center justify-center transition-all active:scale-90 shadow-md shrink-0 relative" title="Alternar motor de reprodução">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                <span id="engineBadgeDot" class="absolute -bottom-0.5 -right-0.5 px-1 rounded-full bg-brand-600 text-[8px] font-bold text-white leading-tight">HLS</span>
+            </button>
+
+            <!-- Botão Configurações (Servidor, Tema, Buffer) -->
+            <button id="openModalBtn" type="button" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-600/25 transition-all active:scale-95">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                </svg>
+                <span>Configurações</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Navegação Mobile (Abas) -->
+    <div class="lg:hidden sticky top-16 z-30 bg-dark-950/95 backdrop-blur-md border-b border-dark-800 px-3 py-2">
+        <div class="grid grid-cols-4 gap-1 p-1 bg-dark-900 rounded-xl border border-dark-800">
+            <button type="button" data-nav="all" class="nav-tab-btn py-1.5 rounded-lg text-[11px] font-semibold bg-brand-600 text-white shadow">Todos</button>
+            <button type="button" data-nav="live" class="nav-tab-btn py-1.5 rounded-lg text-[11px] font-medium text-zinc-400">Ao Vivo</button>
+            <button type="button" data-nav="movie" class="nav-tab-btn py-1.5 rounded-lg text-[11px] font-medium text-zinc-400">Filmes</button>
+            <button type="button" data-nav="series" class="nav-tab-btn py-1.5 rounded-lg text-[11px] font-medium text-zinc-400">Séries</button>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         MENU SELETOR LATERAL RETRÁTIL (OCULTO POR PADRÃO, EXPANSÍVEL AO CLICAR)
+         ========================================================================= -->
+    <div id="drawerBackdrop" class="hidden fixed inset-0 bg-black/75 backdrop-blur-xs z-50 transition-opacity duration-200"></div>
+
+    <aside id="navDrawer" class="fixed top-0 left-0 bottom-0 w-80 max-w-[88vw] bg-dark-900 border-r border-dark-800 z-50 transform -translate-x-full transition-transform duration-250 ease-out flex flex-col shadow-2xl" aria-hidden="true">
+        <!-- Topo do Menu Retrátil -->
+        <div class="h-16 px-4 border-b border-dark-800 flex items-center justify-between shrink-0 bg-dark-950/60">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center shadow">
+                    <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                </div>
+                <div>
+                    <span class="text-sm font-extrabold text-white block leading-none">Explorar Catálogo</span>
+                    <span class="text-[10px] text-zinc-400 font-medium">Busca & Filtros</span>
+                </div>
+            </div>
+            <button id="closeDrawerBtn" type="button" class="p-2 rounded-xl bg-dark-800 hover:bg-dark-700 text-zinc-300 hover:text-white transition-colors" title="Fechar menu (ESC)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <!-- Busca Integrada no Topo da Gaveta -->
+        <div class="p-4 border-b border-dark-800 space-y-3 shrink-0 bg-dark-950/30">
+            <div class="relative">
+                <svg class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                </svg>
+                <input type="text" id="drawerSearchInput" placeholder="Buscar no catálogo..." class="w-full bg-dark-950 border border-dark-700 focus:border-brand-500 rounded-xl pl-9 pr-8 py-2.5 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none transition-colors">
+                <button id="drawerClearSearchBtn" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-0.5" title="Limpar busca">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- Menu Seletor Principal: Todos, Ao Vivo, Filmes e Séries -->
+            <div class="space-y-1">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-500 px-1 block mb-1.5">Tipo de Conteúdo</span>
+
+                <button type="button" data-nav="all" class="drawer-nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold bg-brand-600 text-white shadow transition-all">
+                    <span class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                        <span>Todos</span>
+                    </span>
+                    <span id="drawerCountAll" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/20 text-white">0</span>
+                </button>
+
+                <button type="button" data-nav="live" class="drawer-nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium text-zinc-300 hover:bg-dark-800 transition-all">
+                    <span class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-red-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.636 18.364a9 9 0 010-12.728m12.728 0a9 9 0 010 12.728m-9.9-2.829a5 5 0 010-7.07m7.072 0a5 5 0 010 7.07M13 12a1 1 0 11-2 0 1 1 0 012 0z"/></svg>
+                        <span>Ao Vivo</span>
+                    </span>
+                    <span id="drawerCountLive" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-dark-800 text-zinc-400">0</span>
+                </button>
+
+                <button type="button" data-nav="movie" class="drawer-nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium text-zinc-300 hover:bg-dark-800 transition-all">
+                    <span class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-brand-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"/></svg>
+                        <span>Filmes</span>
+                    </span>
+                    <span id="drawerCountMovie" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-dark-800 text-zinc-400">0</span>
+                </button>
+
+                <button type="button" data-nav="series" class="drawer-nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium text-zinc-300 hover:bg-dark-800 transition-all">
+                    <span class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-brand-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                        <span>Séries</span>
+                    </span>
+                    <span id="drawerCountSeries" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-dark-800 text-zinc-400">0</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Lista Clicável de Categorias (group-title) -->
+        <div class="flex-1 overflow-y-auto p-4 space-y-2">
+            <div class="flex items-center justify-between px-1">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Categorias Disponíveis</span>
+                <button id="drawerResetCategoryBtn" type="button" class="hidden text-[11px] font-semibold text-brand-400 hover:text-brand-300">
+                    Limpar filtro
+                </button>
+            </div>
+            <div id="drawerCategoriesList" class="space-y-1"></div>
+        </div>
+    </aside>
+
+    <!-- =========================================================================
+         1. SEÇÃO DO PLAYER (OCULTA NA TELA INICIAL — ABRE AO REPRODUZIR)
+         ========================================================================= -->
+    <section id="playerSection" class="hidden bg-dark-950 border-b border-dark-800">
+        <!-- Barra Superior do Player com Botão Voltar ao Catálogo -->
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+            <button id="backToCatalogBtn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-dark-900 hover:bg-dark-800 border border-dark-700 text-zinc-100 text-xs font-semibold transition-all active:scale-95">
+                <svg class="w-4 h-4 text-brand-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                <span>Voltar ao Catálogo</span>
+            </button>
+
+            <div class="flex items-center gap-2 min-w-0">
+                <span id="statusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-zinc-800 text-zinc-400 border border-zinc-700">
+                    <span id="statusDot" class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
+                    <span id="statusText">Aguardando</span>
+                </span>
+                <span id="bufferHealthBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-dark-900 text-zinc-400 border border-dark-800">
+                    <span id="bufferHealthDot" class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
+                    <span id="bufferHealthText">Buffer: 0.0s</span>
+                </span>
+            </div>
+        </div>
+
+        <!-- Container de Vídeo -->
+        <div class="w-full bg-black relative aspect-video max-h-[72vh] flex items-center justify-center border-y border-dark-800">
+            <video id="videoPlayer" class="w-full h-full object-contain bg-black" controls playsinline></video>
+
+            <!-- Indicador Discreto no Canto Superior Direito -->
+            <div id="playerCornerIndicator" class="hidden absolute top-3 right-3 z-20 bg-dark-900/90 border border-dark-700/80 backdrop-blur-md px-3 py-1.5 rounded-full shadow-lg flex items-center gap-2 pointer-events-none">
+                <span id="cornerDot" class="w-2 h-2 rounded-full bg-brand-400 animate-ping"></span>
+                <span id="cornerText" class="text-[11px] font-semibold text-zinc-200">Conectando...</span>
+            </div>
+
+            <!-- Card Interativo de Próximo Episódio (Últimos 15s e contagem de 5s nos últimos 3s/fim) -->
+            <div id="nextEpisodeOverlay" class="hidden absolute bottom-14 right-3 left-3 sm:left-auto sm:w-96 z-20 bg-dark-900/95 border border-brand-500/60 backdrop-blur-md rounded-2xl p-4 shadow-2xl">
+                <div id="overlaySeasonAlert" class="hidden mb-2.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/25 via-brand-500/20 to-brand-600/20 border border-amber-400/50 text-amber-200 text-xs font-bold flex items-center gap-1.5">
+                    <span>🎉</span>
+                    <span id="overlaySeasonAlertText">Nova Temporada!</span>
+                </div>
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0 flex-1">
+                        <span class="text-[10px] uppercase tracking-wider font-bold text-brand-400">A seguir</span>
+                        <h4 id="overlayNextEpTitle" class="text-xs sm:text-sm font-bold text-white truncate mt-0.5">T01 • E02 — Próximo Episódio</h4>
+                        <p id="overlayCountdownText" class="text-[11px] text-zinc-400 mt-1">Finalizando episódio...</p>
+                    </div>
+                    <button id="dismissNextOverlayBtn" type="button" class="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-dark-800" title="Fechar aviso">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+                <div class="flex items-center gap-2 mt-3">
+                    <button id="overlayPlayNextNowBtn" type="button" class="flex-1 py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-600/25 transition-all active:scale-95">
+                        Assistir Próximo Agora
+                    </button>
+                    <button id="overlayCancelAutoBtn" type="button" class="py-2 px-3 rounded-xl bg-dark-800 hover:bg-dark-700 border border-dark-700 text-zinc-300 text-xs font-medium">
+                        Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Barra de Controle Abaixo do Vídeo -->
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 py-4 space-y-3">
+            <!-- Faixa Permanente de Próximo Episódio + Destaque Nova Temporada -->
+            <div id="seriesPlaybackBanner" class="hidden rounded-2xl p-3.5 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg bg-dark-900 border-brand-500/30">
+                <div class="min-w-0 flex-1 space-y-1">
+                    <div id="bannerNewSeasonBadge" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500/25 to-brand-500/25 border border-amber-400/50 text-amber-200 text-xs font-bold">
+                        <span id="bannerNewSeasonText">🎉 Nova Temporada!</span>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-brand-400">Próximo Episódio:</span>
+                        <span id="bannerNextEpisodeLabel" class="text-xs sm:text-sm font-bold text-white truncate">T01 • E02</span>
+                    </div>
+                    <p id="bannerSeriesSubLabel" class="text-[11px] text-zinc-400 truncate">Série</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button id="bannerOpenSeasonsBtn" type="button" class="px-3.5 py-2.5 rounded-xl bg-dark-800 hover:bg-dark-700 border border-dark-700 text-zinc-200 text-xs font-semibold transition-all">
+                        Episódios
+                    </button>
+                    <button id="bannerPlayNextBtn" type="button" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-600/25 transition-all active:scale-95 flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <span>Assistir Próximo</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Metadados e Botões de Ação -->
+            <div class="bg-dark-900 border border-dark-800 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <img id="currentChannelLogo" src="https://placehold.co/100x100/18181c/818cf8?text=TV" alt="Capa" class="w-12 h-14 rounded-xl bg-dark-800 border border-dark-700 object-cover shrink-0">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span id="currentWatchedBadge" class="hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                                <span>Assistido</span>
+                            </span>
+                            <span id="activeEngineLabel" class="text-[11px] text-zinc-400 font-medium">Motor: HLS</span>
+                        </div>
+                        <h2 id="currentChannelName" class="text-sm sm:text-base font-bold text-white truncate mt-0.5">Título em reprodução</h2>
+                        <p id="currentChannelGroup" class="text-xs text-zinc-400 truncate">Categoria</p>
+                    </div>
+                </div>
+
+                <!-- Controles: Pulo Auto ON/OFF, Marcar Assistido, Copiar Link, VLC, Anterior/Próximo -->
+                <div class="flex items-center gap-2 flex-wrap shrink-0">
+                    <!-- Botão Pulo Auto ON/OFF -->
+                    <button id="toggleAutoNextBtn" type="button" class="px-3 py-2 rounded-xl bg-brand-600/20 hover:bg-brand-600/30 border border-brand-500/40 text-brand-300 text-xs font-semibold transition-all flex items-center gap-1.5" title="Ativar ou desativar avanço automático para o próximo episódio">
+                        <span id="autoNextDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                        <span id="toggleAutoNextText">Pulo Auto: ON</span>
+                    </button>
+
+                    <!-- Botão Marcar como Assistido -->
+                    <button id="toggleWatchedBtn" type="button" class="hidden px-3 py-2 rounded-xl bg-dark-800 hover:bg-dark-700 border border-dark-700 text-zinc-200 text-xs font-medium transition-all flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                        <span id="toggleWatchedBtnText">Marcar como assistido</span>
+                    </button>
+
+                    <button id="copyStreamUrlBtn" type="button" class="px-3 py-2 rounded-xl bg-dark-800 hover:bg-dark-700 border border-dark-700 text-zinc-200 text-xs font-medium transition-all flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                        <span>Copiar Link</span>
+                    </button>
+
+                    <button id="openExternalBtn" type="button" class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-medium transition-all flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                        <span>VLC</span>
+                    </button>
+
+                    <div class="flex items-center gap-1">
+                        <button id="prevChannelBtn" type="button" class="p-2 rounded-xl bg-dark-800 hover:bg-dark-700 disabled:opacity-40 border border-dark-700 text-zinc-200" title="Anterior">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                        </button>
+                        <button id="nextChannelBtn" type="button" class="p-2 rounded-xl bg-dark-800 hover:bg-dark-700 disabled:opacity-40 border border-dark-700 text-zinc-200" title="Próximo">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================================
+         2. VITRINE ESTILO NETFLIX (TELA INICIAL SEM AUTO-PLAY)
+         ========================================================================= -->
+    <main id="catalogView" class="flex-1 pb-14">
+
+        <!-- Estado Inicial Sem Lista -->
+        <div id="catalogEmptyState" class="max-w-2xl mx-auto px-4 py-20 text-center">
+            <div class="w-16 h-16 rounded-2xl bg-brand-500/15 border border-brand-500/30 text-brand-400 flex items-center justify-center mx-auto mb-4">
+                <svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            </div>
+            <h1 id="catalogEmptyTitle" class="text-xl sm:text-2xl font-extrabold text-white mb-2">Bem-vindo ao MegaView</h1>
+            <p id="catalogEmptySubtitle" class="text-xs sm:text-sm text-zinc-400 mb-6">
+                Abra as configurações para adicionar o endereço do seu servidor M3U/Xtream, escolher seu tema de cores e definir o tempo de buffer.
+            </p>
+            <div class="flex flex-wrap items-center justify-center gap-3">
+                <button id="emptyConnectBtn" type="button" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-brand-600/25 transition-all">
+                    Abrir Configurações
+                </button>
+                <button id="emptyDemoBtn" type="button" class="px-5 py-2.5 rounded-xl bg-dark-900 hover:bg-dark-800 border border-dark-700 text-zinc-200 text-xs sm:text-sm font-medium transition-all">
+                    Carregar Catálogo Demo
+                </button>
+            </div>
+        </div>
+
+        <!-- Conteúdo da Vitrine (Hero + Continue Onde Parou + Fileiras Horizontais) -->
+        <div id="catalogContent" class="hidden space-y-8">
+
+            <!-- Banner Principal em Destaque (Hero) -->
+            <section id="heroBanner" class="relative w-full min-h-[340px] sm:min-h-[420px] flex items-end overflow-hidden border-b border-white/5">
+                <img id="heroBackdropImg" src="" alt="" class="absolute inset-0 w-full h-full object-cover opacity-40 scale-105 blur-[1px]">
+                <div class="absolute inset-0 bg-gradient-to-t from-dark-950 via-dark-950/75 to-dark-950/30"></div>
+                <div class="absolute inset-0 bg-gradient-to-r from-dark-950 via-dark-950/80 to-transparent"></div>
+
+                <div class="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-8 py-8 sm:py-12 flex flex-col sm:flex-row items-start sm:items-end gap-6">
+                    <!-- Poster Vertical 2:3 no Hero -->
+                    <img id="heroPosterImg" src="" alt="" class="hidden sm:block w-36 md:w-44 aspect-[2/3] rounded-2xl object-cover border border-white/15 shadow-2xl shrink-0 bg-dark-900">
+
+                    <div class="max-w-2xl space-y-3 flex-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span id="heroBadge" class="px-2.5 py-1 rounded-md bg-brand-600 text-white text-[11px] font-bold uppercase tracking-wider shadow">
+                                Em Destaque
+                            </span>
+                            <span id="heroCategoryTag" class="px-2.5 py-1 rounded-md bg-white/10 backdrop-blur-md text-zinc-200 text-[11px] font-semibold">
+                                Categoria
+                            </span>
+                        </div>
+
+                        <h1 id="heroTitle" class="text-2xl sm:text-4xl font-black text-white tracking-tight leading-tight">
+                            Título em Destaque
+                        </h1>
+
+                        <p id="heroSubtitle" class="text-xs sm:text-sm text-zinc-300 line-clamp-2">
+                            Selecione para assistir imediatamente ou explore temporadas e episódios.
+                        </p>
+
+                        <!-- Barra de Progresso quando o Hero for item de Continue Onde Parou -->
+                        <div id="heroProgressWrapper" class="hidden max-w-md space-y-1.5 pt-1">
+                            <div class="flex items-center justify-between text-[11px] font-semibold text-zinc-300">
+                                <span id="heroProgressLabel">Parou em 12m 30s</span>
+                                <span id="heroRemainingLabel" class="text-zinc-400">Faltam 42m</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-white/15 rounded-full overflow-hidden">
+                                <div id="heroProgressBar" class="h-full bg-brand-500 rounded-full" style="width: 35%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Botões de Ação do Hero -->
+                        <div class="flex items-center gap-3 pt-2 flex-wrap">
+                            <button id="heroPrimaryPlayBtn" type="button" class="px-5 py-3 rounded-xl bg-white hover:bg-zinc-200 text-dark-950 text-xs sm:text-sm font-extrabold shadow-xl transition-all active:scale-95 flex items-center gap-2">
+                                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                                <span id="heroPrimaryPlayText">Assistir Agora</span>
+                            </button>
+
+                            <button id="heroSecondaryDetailsBtn" type="button" class="hidden px-5 py-3 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/15 text-white text-xs sm:text-sm font-bold transition-all active:scale-95 flex items-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"/></svg>
+                                <span>Detalhes / Episódios</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Container Central das Fileiras -->
+            <div class="max-w-7xl mx-auto px-4 sm:px-8 space-y-9">
+
+                <!-- Barra de Filtro Ativo (quando uma categoria específica está ativa) -->
+                <div id="activeFilterBar" class="hidden flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-dark-900 border border-brand-500/40">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-2 h-2 rounded-full bg-brand-400 shrink-0"></span>
+                        <span id="activeFilterLabel" class="text-xs sm:text-sm font-bold text-white truncate">Categoria: Todas</span>
+                    </div>
+                    <button id="clearActiveFilterBtn" type="button" class="px-3 py-1.5 rounded-xl bg-dark-800 hover:bg-dark-700 border border-dark-700 text-xs font-semibold text-zinc-200 shrink-0">
+                        Mostrar Tudo
+                    </button>
+                </div>
+
+                <!-- Faixa Horizontal: Continue Onde Parou -->
+                <section id="continueWatchingSection" class="hidden space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-1.5 h-5 rounded-full bg-brand-500"></span>
+                            <h2 class="text-base sm:text-lg font-extrabold text-white tracking-tight">Continue Onde Parou</h2>
+                        </div>
+                        <button id="clearContinueBtn" type="button" class="text-xs font-medium text-zinc-400 hover:text-red-400 transition-colors">
+                            Limpar histórico
+                        </button>
+                    </div>
+
+                    <div id="continueWatchingList" class="flex items-stretch gap-3.5 overflow-x-auto no-scrollbar pb-2"></div>
+                </section>
+
+                <!-- Fileiras Horizontais por Categoria (Carrosséis Netflix) -->
+                <div id="catalogRowsContainer" class="space-y-9"></div>
+
+                <!-- Botão Carregar Mais Categorias -->
+                <div id="loadMoreRowsWrapper" class="hidden text-center pt-2">
+                    <button id="loadMoreRowsBtn" type="button" class="px-6 py-3 rounded-xl bg-dark-900 hover:bg-dark-800 border border-dark-700 text-xs font-bold text-brand-400 transition-all">
+                        Carregar mais categorias
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- =========================================================================
+         3. MODAL DE DETALHES DA SÉRIE (POSTER, SINOPSE, TEMPORADAS E EPISÓDIOS)
+         ========================================================================= -->
+    <div id="seriesDetailModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-dark-900 border border-dark-700 rounded-2xl w-full max-w-4xl max-h-[92vh] shadow-2xl overflow-hidden flex flex-col">
+            <!-- Cabeçalho Visual da Série -->
+            <div class="relative p-5 sm:p-6 border-b border-dark-800 bg-gradient-to-r from-dark-950 via-dark-900 to-dark-900 flex flex-col sm:flex-row gap-5 shrink-0">
+                <button id="closeSeriesModalBtn" type="button" class="absolute top-4 right-4 p-2 rounded-full bg-dark-800/90 hover:bg-dark-700 text-zinc-300 hover:text-white transition-colors" title="Fechar">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+
+                <img id="modalSeriesPoster" src="" alt="" class="w-28 sm:w-36 aspect-[2/3] rounded-xl object-cover border border-dark-700 shadow-xl shrink-0 bg-dark-800 mx-auto sm:mx-0">
+
+                <div class="flex-1 min-w-0 flex flex-col justify-between space-y-3 pr-0 sm:pr-8">
+                    <div class="space-y-1.5">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="px-2 py-0.5 rounded bg-brand-500/20 text-brand-300 border border-brand-500/30 text-[10px] font-bold uppercase">Série</span>
+                            <span id="modalSeriesGroup" class="text-xs text-zinc-400 font-medium">Categoria</span>
+                            <span id="modalSeriesStats" class="text-xs font-bold text-emerald-400">0/0 assistidos</span>
+                        </div>
+                        <h3 id="modalSeriesTitle" class="text-lg sm:text-2xl font-black text-white leading-tight">Nome da Série</h3>
+                        <p id="modalSeriesPlot" class="text-xs text-zinc-400 line-clamp-3 leading-relaxed">
+                            Selecione a temporada abaixo para escolher o episódio ou retomar de onde você parou.
+                        </p>
+                    </div>
+
+                    <div class="flex items-center gap-3 flex-wrap pt-1">
+                        <button id="modalSeriesResumeBtn" type="button" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shadow-lg shadow-brand-600/25 transition-all flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                            <span id="modalSeriesResumeText">Assistir T01 • E01</span>
+                        </button>
+
+                        <div class="flex items-center gap-2">
+                            <label for="modalSeasonSelect" class="text-xs font-semibold text-zinc-400">Temporada:</label>
+                            <select id="modalSeasonSelect" class="bg-dark-800 border border-dark-700 focus:border-brand-500 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none cursor-pointer"></select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lista de Episódios -->
+            <div id="modalEpisodesList" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-2 bg-dark-950/60"></div>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         4. MODAL UNIFICADO DE CONFIGURAÇÕES (SERVIDOR, TEMA E BUFFER)
+         ========================================================================= -->
+    <div id="importModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-dark-900 border border-dark-700 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+            <div class="px-5 py-4 border-b border-dark-800 flex items-center justify-between shrink-0 bg-dark-950/50">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-brand-600/20 border border-brand-500/30 text-brand-400 flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-white leading-none">Configurações do MegaView</h3>
+                        <p class="text-[11px] text-zinc-400 mt-1">Endereço do servidor, tema de cores, buffer e player</p>
+                    </div>
+                </div>
+                <button id="closeModalBtn" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-dark-800">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- Abas de Configuração -->
+            <div class="px-5 pt-4 shrink-0">
+                <div class="grid grid-cols-3 gap-1.5 p-1 bg-dark-950 rounded-xl border border-dark-800">
+                    <button type="button" data-tab="url" class="tab-btn py-2 px-3 rounded-lg text-xs font-semibold bg-brand-600 text-white shadow">Servidor / Lista</button>
+                    <button type="button" data-tab="theme" class="tab-btn py-2 px-3 rounded-lg text-xs font-medium text-zinc-400 hover:text-zinc-200">Tema & Cores</button>
+                    <button type="button" data-tab="buffer" class="tab-btn py-2 px-3 rounded-lg text-xs font-medium text-zinc-400 hover:text-zinc-200">Buffer & Player</button>
+                </div>
+            </div>
+
+            <div class="p-5 overflow-y-auto flex-1 space-y-4">
+                <!-- ABA 1: SERVIDOR / LISTA (URL + ARQUIVO + TEXTO) -->
+                <div id="tab-url" class="tab-content space-y-4">
+                    <div>
+                        <label for="m3uUrlInput" class="block text-xs font-semibold text-zinc-200 mb-1.5">Endereço M3U ou Xtream (preserva http:// ou https://)</label>
+                        <input type="text" id="m3uUrlInput" value="" placeholder="http://seu-servidor:80/get.php?username=...&password=...&type=m3u_plus" class="w-full bg-dark-950 border border-dark-700 focus:border-brand-500 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-zinc-600 focus:outline-none">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="modalConnMode" class="block text-xs font-medium text-zinc-400 mb-1">Modo de Conexão</label>
+                            <select id="modalConnMode" class="w-full bg-dark-950 border border-dark-700 rounded-xl px-3 py-2 text-xs text-zinc-200 focus:outline-none">
+                                <option value="direct">Direto (HTTP/HTTPS) — Padrão</option>
+                                <option value="proxy">Via Proxy (se CORS bloquear)</option>
+                            </select>
+                        </div>
+                        <div class="flex items-end">
+                            <button type="button" id="clearCacheBtn" class="w-full py-2 px-3 rounded-xl bg-dark-800 hover:bg-dark-700 border border-dark-700 text-xs text-zinc-300 transition-colors">
+                                Limpar Cache da Lista
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-dark-800 space-y-3">
+                        <span class="block text-xs font-semibold text-zinc-300">Ou importe localmente</span>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <label for="m3uFileInput" class="flex flex-col items-center justify-center border border-dashed border-dark-700 hover:border-brand-500 rounded-xl p-4 cursor-pointer bg-dark-950/60 hover:bg-dark-950 transition-all text-center">
+                                <span id="selectedFileName" class="text-xs font-semibold text-zinc-200">Arquivo .M3U / .M3U8</span>
+                                <span class="text-[11px] text-zinc-500 mt-0.5">Leitura local instantânea</span>
+                                <input type="file" id="m3uFileInput" accept=".m3u,.m3u8,text/plain" class="hidden">
+                            </label>
+
+                            <textarea id="m3uTextInput" rows="3" placeholder="Ou cole aqui o conteúdo #EXTM3U..." class="w-full bg-dark-950 border border-dark-700 focus:border-brand-500 rounded-xl p-3 text-xs font-mono text-zinc-200 placeholder-zinc-600 focus:outline-none"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ABA 2: TEMA & CORES -->
+                <div id="tab-theme" class="tab-content hidden space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-200 mb-1">Escolha o Tema da Interface</label>
+                        <p class="text-[11px] text-zinc-400 mb-3">A paleta selecionada é aplicada em todo o catálogo e salva automaticamente.</p>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                            <button type="button" data-theme-choice="red" class="theme-choice-btn p-3 rounded-xl bg-dark-950 border border-dark-800 hover:border-zinc-600 flex items-center gap-3 text-left transition-all">
+                                <span class="w-7 h-7 rounded-full bg-gradient-to-br from-zinc-950 via-red-600 to-red-500 border border-white/20 shrink-0 shadow"></span>
+                                <div>
+                                    <span class="text-xs font-bold text-white block">Preto & Vermelho</span>
+                                    <span class="text-[10px] text-zinc-400">Estilo Cinema</span>
+                                </div>
+                            </button>
+
+                            <button type="button" data-theme-choice="blue" class="theme-choice-btn p-3 rounded-xl bg-dark-950 border border-dark-800 hover:border-zinc-600 flex items-center gap-3 text-left transition-all">
+                                <span class="w-7 h-7 rounded-full bg-gradient-to-br from-zinc-950 via-sky-500 to-sky-400 border border-white/20 shrink-0 shadow"></span>
+                                <div>
+                                    <span class="text-xs font-bold text-white block">Preto & Azul</span>
+                                    <span class="text-[10px] text-zinc-400">Azul Elétrico</span>
+                                </div>
+                            </button>
+
+                            <button type="button" data-theme-choice="green" class="theme-choice-btn p-3 rounded-xl bg-dark-950 border border-dark-800 hover:border-zinc-600 flex items-center gap-3 text-left transition-all">
+                                <span class="w-7 h-7 rounded-full bg-gradient-to-br from-zinc-950 via-emerald-500 to-emerald-400 border border-white/20 shrink-0 shadow"></span>
+                                <div>
+                                    <span class="text-xs font-bold text-white block">Preto & Verde</span>
+                                    <span class="text-[10px] text-zinc-400">Esmeralda</span>
+                                </div>
+                            </button>
+
+                            <button type="button" data-theme-choice="indigo" class="theme-choice-btn p-3 rounded-xl bg-dark-950 border border-dark-800 hover:border-zinc-600 flex items-center gap-3 text-left transition-all">
+                                <span class="w-7 h-7 rounded-full bg-gradient-to-br from-zinc-950 via-indigo-500 to-indigo-400 border border-white/20 shrink-0 shadow"></span>
+                                <div>
+                                    <span class="text-xs font-bold text-white block">Preto & Índigo</span>
+                                    <span class="text-[10px] text-zinc-400">Clássico</span>
+                                </div>
+                            </button>
+
+                            <button type="button" data-theme-choice="amber" class="theme-choice-btn p-3 rounded-xl bg-dark-950 border border-dark-800 hover:border-zinc-600 flex items-center gap-3 text-left transition-all">
+                                <span class="w-7 h-7 rounded-full bg-gradient-to-br from-zinc-950 via-amber-500 to-amber-400 border border-white/20 shrink-0 shadow"></span>
+                                <div>
+                                    <span class="text-xs font-bold text-white block">Preto & Dourado</span>
+                                    <span class="text-[10px] text-zinc-400">Premium Gold</span>
+                                </div>
+                            </button>
+
+                            <button type="button" data-theme-choice="purple" class="theme-choice-btn p-3 rounded-xl bg-dark-950 border border-dark-800 hover:border-zinc-600 flex items-center gap-3 text-left transition-all">
+                                <span class="w-7 h-7 rounded-full bg-gradient-to-br from-zinc-950 via-purple-500 to-purple-400 border border-white/20 shrink-0 shadow"></span>
+                                <div>
+                                    <span class="text-xs font-bold text-white block">Preto & Roxo</span>
+                                    <span class="text-[10px] text-zinc-400">Violeta Neon</span>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ABA 3: BUFFER & PLAYER -->
+                <div id="tab-buffer" class="tab-content hidden space-y-4">
+                    <div class="p-4 rounded-2xl bg-dark-950 border border-dark-800 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <label for="bufferCacheSelect" class="text-xs font-bold text-white">Tempo de Buffer Antecipado (Ao Vivo)</label>
+                            <span id="bufferValueBadge" class="px-2.5 py-0.5 rounded-full bg-brand-600/20 border border-brand-500/40 text-brand-300 text-xs font-bold">8s</span>
+                        </div>
+                        <p class="text-[11px] text-zinc-400">
+                            Define quantos segundos de vídeo serão pré-carregados à frente para evitar travamentos em transmissões ao vivo.
+                        </p>
+                        <select id="bufferCacheSelect" class="w-full bg-dark-900 border border-dark-700 focus:border-brand-500 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-white focus:outline-none cursor-pointer">
+                            <option value="0">0s — Sem buffer (Latência mínima)</option>
+                            <option value="4">4s — Rápido (Conexão estável)</option>
+                            <option value="8" selected>8s — Equilibrado (Recomendado)</option>
+                            <option value="15">15s — Alto (Evita engasgos em Wi-Fi)</option>
+                            <option value="30">30s — Máximo (Conexão oscilante)</option>
+                        </select>
+                    </div>
+
+                    <div class="p-4 rounded-2xl bg-dark-950 border border-dark-800 space-y-2.5">
+                        <label for="settingsEngineSelect" class="block text-xs font-bold text-white">Motor de Reprodução Padrão</label>
+                        <p class="text-[11px] text-zinc-400">
+                            Escolha o decodificador usado ao iniciar canais ao vivo (também acessível pelo botão redondo no topo).
+                        </p>
+                        <select id="settingsEngineSelect" class="w-full bg-dark-900 border border-dark-700 focus:border-brand-500 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-white focus:outline-none cursor-pointer">
+                            <option value="hls">HLS (Anti-travamento)</option>
+                            <option value="ts">MPEG-TS (Direto)</option>
+                            <option value="native">Nativo (HTML5)</option>
+                            <option value="auto">Automático</option>
+                        </select>
+                    </div>
+
+                    <div class="p-4 rounded-2xl bg-dark-950 border border-dark-800 flex items-center justify-between gap-4">
+                        <div>
+                            <span class="text-xs font-bold text-white block">Pulo Automático de Episódios</span>
+                            <span class="text-[11px] text-zinc-400">Avança automaticamente para o próximo episódio ao concluir o atual.</span>
+                        </div>
+                        <button type="button" id="settingsAutoNextSwitch" class="px-3.5 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold shrink-0 transition-all">
+                            Ativado
+                        </button>
+                    </div>
+                </div>
+
+                <div id="modalFeedback" class="hidden p-3 rounded-xl text-xs font-medium"></div>
+
+                <div class="flex items-center justify-between gap-3 pt-3 border-t border-dark-800">
+                    <button type="button" id="modalDemoBtn" class="text-xs font-medium text-brand-400 hover:text-brand-300">
+                        Carregar catálogo demo
+                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="cancelModalBtn" class="px-4 py-2 rounded-xl bg-dark-800 hover:bg-dark-700 text-zinc-300 text-xs font-medium">
+                            Fechar
+                        </button>
+                        <button type="button" id="processM3uBtn" class="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-lg shadow-brand-600/20">
+                            Salvar & Carregar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Global -->
+    <div id="toastNotification" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-200 pointer-events-none">
+        <div class="bg-dark-800 border border-dark-700 text-zinc-100 px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2.5 text-xs font-medium">
+            <span id="toastIcon" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="toastMessage">Notificação</span>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. ESTADO GLOBAL E CONSTANTES
+         * ============================================================================
+         */
+        const DB_NAME = 'MegaViewIPTV_DB_V1';
+        const DB_STORE = 'playlists';
+        const PROGRESS_STORAGE_KEY = 'megaview_watch_progress_v1';
+        const WATCHED_STORAGE_KEY = 'megaview_watched_items_v1';
+        const AUTO_NEXT_STORAGE_KEY = 'megaview_auto_next_v1';
+        const THEME_STORAGE_KEY = 'megaview_theme_v1';
+        const ROWS_PER_PAGE = 8;
+        const ITEMS_PER_ROW = 28;
+
+        const ENGINE_SEQUENCE = [
+            { id: 'hls', label: 'HLS (Anti-travamento)', badge: 'HLS' },
+            { id: 'ts', label: 'MPEG-TS (Direto)', badge: 'TS' },
+            { id: 'native', label: 'Nativo (HTML5)', badge: 'NAT' },
+            { id: 'auto', label: 'Automático', badge: 'AUT' }
+        ];
+
+        const PROXIES = [
+            (url) => `https://corsproxy.io/?url=${encodeURIComponent(url)}`,
+            (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`
+        ];
+
+        function loadJsonStorage(key, fallback) {
+            try {
+                const raw = localStorage.getItem(key);
+                return raw ? JSON.parse(raw) : fallback;
+            } catch (e) {
+                return fallback;
+            }
+        }
+
+        function saveJsonStorage(key, value) {
+            try {
+                localStorage.setItem(key, JSON.stringify(value));
+            } catch (e) {}
+        }
+
+        const state = {
+            allChannels: [],
+            seriesCatalog: [],
+            seriesMap: new Map(),
+            activeNav: 'all',          // 'all' | 'live' | 'movie' | 'series'
+            selectedCategory: 'ALL',   // 'ALL' ou nome da categoria (group-title)
+            searchQuery: '',
+            isDrawerOpen: false,
+            groupedRows: [],
+            renderedRowCount: 0,
+            xtreamCreds: null,
+            connMode: 'direct',
+            theme: localStorage.getItem(THEME_STORAGE_KEY) || 'red',
+            engineMode: localStorage.getItem('megaview_engine') || 'hls',
+            bufferSeconds: Number(localStorage.getItem('megaview_buffer') ?? 8),
+            autoNextEnabled: localStorage.getItem(AUTO_NEXT_STORAGE_KEY) !== 'false',
+            currentChannel: null,
+            nextEpisodeInfo: null,
+            overlayDismissedForId: null,
+            countdownStartedForId: null,
+            autoNextTimer: null,
+            autoNextCountdown: 5,
+            pendingResumeTime: 0,
+            lastProgressSaveTs: 0,
+            isPreBuffering: false,
+            bufferMonitorTimer: null,
+            hlsInstance: null,
+            mpegtsPlayer: null,
+            modalSeries: null,
+            modalSeason: 1,
+            activeTab: 'url',
+            watchProgress: loadJsonStorage(PROGRESS_STORAGE_KEY, {}),
+            watchedItems: loadJsonStorage(WATCHED_STORAGE_KEY, {})
+        };
+
+        const dom = {
+            openDrawerBtn: document.getElementById('openDrawerBtn'),
+            closeDrawerBtn: document.getElementById('closeDrawerBtn'),
+            drawerBackdrop: document.getElementById('drawerBackdrop'),
+            navDrawer: document.getElementById('navDrawer'),
+            drawerSearchInput: document.getElementById('drawerSearchInput'),
+            drawerClearSearchBtn: document.getElementById('drawerClearSearchBtn'),
+            drawerNavBtns: document.querySelectorAll('.drawer-nav-btn'),
+            drawerCountAll: document.getElementById('drawerCountAll'),
+            drawerCountLive: document.getElementById('drawerCountLive'),
+            drawerCountMovie: document.getElementById('drawerCountMovie'),
+            drawerCountSeries: document.getElementById('drawerCountSeries'),
+            drawerResetCategoryBtn: document.getElementById('drawerResetCategoryBtn'),
+            drawerCategoriesList: document.getElementById('drawerCategoriesList'),
+            activeFilterBar: document.getElementById('activeFilterBar'),
+            activeFilterLabel: document.getElementById('activeFilterLabel'),
+            clearActiveFilterBtn: document.getElementById('clearActiveFilterBtn'),
+
+            brandHomeBtn: document.getElementById('brandHomeBtn'),
+            navTabBtns: document.querySelectorAll('.nav-tab-btn'),
+            searchInput: document.getElementById('searchInput'),
+            clearSearchBtn: document.getElementById('clearSearchBtn'),
+            bufferCacheSelect: document.getElementById('bufferCacheSelect'),
+            bufferValueBadge: document.getElementById('bufferValueBadge'),
+            settingsEngineSelect: document.getElementById('settingsEngineSelect'),
+            settingsAutoNextSwitch: document.getElementById('settingsAutoNextSwitch'),
+            themeChoiceBtns: document.querySelectorAll('.theme-choice-btn'),
+            cycleEngineBtn: document.getElementById('cycleEngineBtn'),
+            engineBadgeDot: document.getElementById('engineBadgeDot'),
+            openModalBtn: document.getElementById('openModalBtn'),
+
+            // Player
+            playerSection: document.getElementById('playerSection'),
+            backToCatalogBtn: document.getElementById('backToCatalogBtn'),
+            videoPlayer: document.getElementById('videoPlayer'),
+            playerCornerIndicator: document.getElementById('playerCornerIndicator'),
+            cornerDot: document.getElementById('cornerDot'),
+            cornerText: document.getElementById('cornerText'),
+            statusBadge: document.getElementById('statusBadge'),
+            statusDot: document.getElementById('statusDot'),
+            statusText: document.getElementById('statusText'),
+            bufferHealthBadge: document.getElementById('bufferHealthBadge'),
+            bufferHealthDot: document.getElementById('bufferHealthDot'),
+            bufferHealthText: document.getElementById('bufferHealthText'),
+
+            // Próximo Episódio / Nova Temporada
+            nextEpisodeOverlay: document.getElementById('nextEpisodeOverlay'),
+            overlaySeasonAlert: document.getElementById('overlaySeasonAlert'),
+            overlaySeasonAlertText: document.getElementById('overlaySeasonAlertText'),
+            overlayNextEpTitle: document.getElementById('overlayNextEpTitle'),
+            overlayCountdownText: document.getElementById('overlayCountdownText'),
+            dismissNextOverlayBtn: document.getElementById('dismissNextOverlayBtn'),
+            overlayPlayNextNowBtn: document.getElementById('overlayPlayNextNowBtn'),
+            overlayCancelAutoBtn: document.getElementById('overlayCancelAutoBtn'),
+
+            seriesPlaybackBanner: document.getElementById('seriesPlaybackBanner'),
+            bannerNewSeasonBadge: document.getElementById('bannerNewSeasonBadge'),
+            bannerNewSeasonText: document.getElementById('bannerNewSeasonText'),
+            bannerNextEpisodeLabel: document.getElementById('bannerNextEpisodeLabel'),
+            bannerSeriesSubLabel: document.getElementById('bannerSeriesSubLabel'),
+            bannerOpenSeasonsBtn: document.getElementById('bannerOpenSeasonsBtn'),
+            bannerPlayNextBtn: document.getElementById('bannerPlayNextBtn'),
+
+            // Controles Abaixo do Player
+            currentChannelLogo: document.getElementById('currentChannelLogo'),
+            currentChannelName: document.getElementById('currentChannelName'),
+            currentChannelGroup: document.getElementById('currentChannelGroup'),
+            currentWatchedBadge: document.getElementById('currentWatchedBadge'),
+            activeEngineLabel: document.getElementById('activeEngineLabel'),
+            toggleAutoNextBtn: document.getElementById('toggleAutoNextBtn'),
+            autoNextDot: document.getElementById('autoNextDot'),
+            toggleAutoNextText: document.getElementById('toggleAutoNextText'),
+            toggleWatchedBtn: document.getElementById('toggleWatchedBtn'),
+            toggleWatchedBtnText: document.getElementById('toggleWatchedBtnText'),
+            copyStreamUrlBtn: document.getElementById('copyStreamUrlBtn'),
+            openExternalBtn: document.getElementById('openExternalBtn'),
+            prevChannelBtn: document.getElementById('prevChannelBtn'),
+            nextChannelBtn: document.getElementById('nextChannelBtn'),
+
+            // Vitrine Catálogo Netflix
+            catalogView: document.getElementById('catalogView'),
+            catalogEmptyState: document.getElementById('catalogEmptyState'),
+            catalogEmptyTitle: document.getElementById('catalogEmptyTitle'),
+            catalogEmptySubtitle: document.getElementById('catalogEmptySubtitle'),
+            emptyConnectBtn: document.getElementById('emptyConnectBtn'),
+            emptyDemoBtn: document.getElementById('emptyDemoBtn'),
+            catalogContent: document.getElementById('catalogContent'),
+
+            // Hero Banner
+            heroBanner: document.getElementById('heroBanner'),
+            heroBackdropImg: document.getElementById('heroBackdropImg'),
+            heroPosterImg: document.getElementById('heroPosterImg'),
+            heroBadge: document.getElementById('heroBadge'),
+            heroCategoryTag: document.getElementById('heroCategoryTag'),
+            heroTitle: document.getElementById('heroTitle'),
+            heroSubtitle: document.getElementById('heroSubtitle'),
+            heroProgressWrapper: document.getElementById('heroProgressWrapper'),
+            heroProgressLabel: document.getElementById('heroProgressLabel'),
+            heroRemainingLabel: document.getElementById('heroRemainingLabel'),
+            heroProgressBar: document.getElementById('heroProgressBar'),
+            heroPrimaryPlayBtn: document.getElementById('heroPrimaryPlayBtn'),
+            heroPrimaryPlayText: document.getElementById('heroPrimaryPlayText'),
+            heroSecondaryDetailsBtn: document.getElementById('heroSecondaryDetailsBtn'),
+
+            // Continue Onde Parou & Fileiras
+            continueWatchingSection: document.getElementById('continueWatchingSection'),
+            continueWatchingList: document.getElementById('continueWatchingList'),
+            clearContinueBtn: document.getElementById('clearContinueBtn'),
+            catalogRowsContainer: document.getElementById('catalogRowsContainer'),
+            loadMoreRowsWrapper: document.getElementById('loadMoreRowsWrapper'),
+            loadMoreRowsBtn: document.getElementById('loadMoreRowsBtn'),
+
+            // Modal de Série
+            seriesDetailModal: document.getElementById('seriesDetailModal'),
+            closeSeriesModalBtn: document.getElementById('closeSeriesModalBtn'),
+            modalSeriesPoster: document.getElementById('modalSeriesPoster'),
+            modalSeriesGroup: document.getElementById('modalSeriesGroup'),
+            modalSeriesStats: document.getElementById('modalSeriesStats'),
+            modalSeriesTitle: document.getElementById('modalSeriesTitle'),
+            modalSeriesPlot: document.getElementById('modalSeriesPlot'),
+            modalSeriesResumeBtn: document.getElementById('modalSeriesResumeBtn'),
+            modalSeriesResumeText: document.getElementById('modalSeriesResumeText'),
+            modalSeasonSelect: document.getElementById('modalSeasonSelect'),
+            modalEpisodesList: document.getElementById('modalEpisodesList'),
+
+            // Modal de Configurações
+            importModal: document.getElementById('importModal'),
+            closeModalBtn: document.getElementById('closeModalBtn'),
+            cancelModalBtn: document.getElementById('cancelModalBtn'),
+            modalDemoBtn: document.getElementById('modalDemoBtn'),
+            tabBtns: document.querySelectorAll('.tab-btn'),
+            tabContents: document.querySelectorAll('.tab-content'),
+            m3uUrlInput: document.getElementById('m3uUrlInput'),
+            modalConnMode: document.getElementById('modalConnMode'),
+            clearCacheBtn: document.getElementById('clearCacheBtn'),
+            m3uFileInput: document.getElementById('m3uFileInput'),
+            selectedFileName: document.getElementById('selectedFileName'),
+            m3uTextInput: document.getElementById('m3uTextInput'),
+            modalFeedback: document.getElementById('modalFeedback'),
+            processM3uBtn: document.getElementById('processM3uBtn'),
+
+            toastNotification: document.getElementById('toastNotification'),
+            toastMessage: document.getElementById('toastMessage'),
+            toastIcon: document.getElementById('toastIcon')
+        };
+
+        /**
+         * ============================================================================
+         * 2. INDEXEDDB CACHE & TEMAS
+         * ============================================================================
+         */
+        function openDB() {
+            return new Promise((resolve, reject) => {
+                const req = indexedDB.open(DB_NAME, 1);
+                req.onupgradeneeded = () => req.result.createObjectStore(DB_STORE);
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function savePlaylistToCache(url, channels, xtreamSeriesList = []) {
+            try {
+                const db = await openDB();
+                const tx = db.transaction(DB_STORE, 'readwrite');
+                tx.objectStore(DB_STORE).put({ url, channels, xtreamSeriesList, savedAt: Date.now() }, 'last_playlist');
+                localStorage.setItem('megaview_last_url', url);
+            } catch (e) {}
+        }
+
+        async function loadPlaylistFromCache() {
+            try {
+                const db = await openDB();
+                return await new Promise((resolve) => {
+                    const tx = db.transaction(DB_STORE, 'readonly');
+                    const req = tx.objectStore(DB_STORE).get('last_playlist');
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => resolve(null);
+                });
+            } catch (e) {
+                return null;
+            }
+        }
+
+        async function clearPlaylistCache() {
+            try {
+                const db = await openDB();
+                const tx = db.transaction(DB_STORE, 'readwrite');
+                tx.objectStore(DB_STORE).delete('last_playlist');
+                localStorage.removeItem('megaview_last_url');
+            } catch (e) {}
+        }
+
+        function applyTheme(themeId, notify = false) {
+            const validThemes = ['red', 'blue', 'green', 'indigo', 'amber', 'purple'];
+            const chosen = validThemes.includes(themeId) ? themeId : 'red';
+            state.theme = chosen;
+            document.documentElement.setAttribute('data-theme', chosen);
+            localStorage.setItem(THEME_STORAGE_KEY, chosen);
+
+            dom.themeChoiceBtns.forEach(btn => {
+                const isSelected = btn.dataset.themeChoice === chosen;
+                btn.className = isSelected
+                    ? 'theme-choice-btn p-3 rounded-xl bg-brand-600/15 border-2 border-brand-500 flex items-center gap-3 text-left transition-all shadow-md'
+                    : 'theme-choice-btn p-3 rounded-xl bg-dark-950 border border-dark-800 hover:border-zinc-600 flex items-center gap-3 text-left transition-all';
+            });
+
+            if (notify) showToast('Tema atualizado!', 'success');
+        }
+
+        /**
+         * ============================================================================
+         * 3. UTILITÁRIOS DE REDE E NOTIFICAÇÃO
+         * ============================================================================
+         */
+        let toastTimer = null;
+        function showToast(msg, type = 'success') {
+            dom.toastMessage.textContent = msg;
+            dom.toastIcon.className = `w-2 h-2 rounded-full ${
+                type === 'error' ? 'bg-red-400' : type === 'info' ? 'bg-brand-400' : 'bg-emerald-400'
+            }`;
+            dom.toastNotification.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                dom.toastNotification.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        function escapeHtml(s) {
+            return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        async function smartFetch(exactUrl, useProxy = false, timeoutMs = 15000) {
+            const targets = useProxy ? PROXIES.map(fn => fn(exactUrl)) : [exactUrl];
+            let lastErr = null;
+            for (const target of targets) {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), timeoutMs);
+                try {
+                    const res = await fetch(target, { signal: controller.signal });
+                    clearTimeout(timer);
+                    if (res.ok) return await res.text();
+                } catch (err) {
+                    clearTimeout(timer);
+                    lastErr = err;
+                }
+            }
+            throw lastErr || new Error('Falha de conexão');
+        }
+
+        function extractXtreamCredentials(rawUrl) {
+            try {
+                const u = new URL(rawUrl.trim());
+                const username = u.searchParams.get('username');
+                const password = u.searchParams.get('password');
+                if (username && password) return { origin: u.origin, username, password };
+            } catch (e) {}
+            return null;
+        }
+
+        /**
+         * ============================================================================
+         * 4. PARSER M3U + XTREAM API (CANAIS, FILMES E SÉRIES)
+         * ============================================================================
+         */
+        function parseEpisodeMetadata(rawTitle, groupTitle = '') {
+            let cleanTitle = rawTitle.trim();
+            let seriesName = cleanTitle;
+            let seasonNum = 1;
+            let episodeNum = 1;
+            let episodeTitle = cleanTitle;
+            let matched = false;
+
+            const patterns = [
+                /^(.*?)\s*[-–:|]?\s*[Ss](\d{1,2})\s*[Ee](\d{1,3})\s*[-–:|]?\s*(.*)$/,
+                /^(.*?)\s*[-–:|]?\s*(\d{1,2})[xX](\d{1,3})\s*[-–:|]?\s*(.*)$/,
+                /^(.*?)\s*[-–:|]?\s*[Tt](?:emp(?:orada)?)?\.?\s*(\d{1,2})\s*[Ee](?:p(?:is[oó]dio)?)?\.?\s*(\d{1,3})\s*[-–:|]?\s*(.*)$/
+            ];
+
+            for (const regex of patterns) {
+                const m = cleanTitle.match(regex);
+                if (m) {
+                    seriesName = (m[1] || groupTitle || 'Série').trim().replace(/[-–:|]+$/, '').trim();
+                    seasonNum = parseInt(m[2], 10) || 1;
+                    episodeNum = parseInt(m[3], 10) || 1;
+                    const rest = (m[4] || '').trim();
+                    episodeTitle = rest || `Episódio ${String(episodeNum).padStart(2, '0')}`;
+                    matched = true;
+                    break;
+                }
+            }
+
+            if (!matched) {
+                const epOnly = cleanTitle.match(/^(.*?)\s*[-–:|]?\s*(?:Ep(?:is[oó]dio)?\.?\s*)(\d{1,3})\s*[-–:|]?\s*(.*)$/i);
+                if (epOnly) {
+                    seriesName = (epOnly[1] || groupTitle || 'Série').trim();
+                    episodeNum = parseInt(epOnly[2], 10) || 1;
+                    episodeTitle = (epOnly[3] || '').trim() || `Episódio ${String(episodeNum).padStart(2, '0')}`;
+                } else if (groupTitle && !['séries', 'series'].includes(groupTitle.toLowerCase())) {
+                    seriesName = groupTitle.trim();
+                }
+            }
+
+            return { seriesName: seriesName || 'Série', seasonNum, episodeNum, episodeTitle };
+        }
+
+        function classifyItem(url, group, name) {
+            const u = url.toLowerCase();
+            const g = group.toLowerCase();
+            const hasEpisodePattern = /[sS]\d{1,2}\s*[eE]\d{1,3}|\b\d{1,2}[xX]\d{1,3}\b|[tT](?:emp)?\.?\s*\d+\s*[eE](?:p)?\.?\s*\d+/.test(name);
+            const hasSeriesKeyword = u.includes('/series/') || g.includes('série') || g.includes('serie') || g.includes('series') || g.includes('temporada') || g.includes('season') || g.includes('novela') || g.includes('anime');
+            if (hasEpisodePattern || hasSeriesKeyword) return 'series';
+
+            if (u.includes('/movie/') || /\.(mp4|mkv|avi|mov)(\?|$)/i.test(u) || g.includes('filme') || g.includes('vod') || g.includes('cinema') || g.includes('lançamento') || g.includes('lancamento')) {
+                return 'movie';
+            }
+            return 'live';
+        }
+
+        function parseM3U(content) {
+            if (!content || typeof content !== 'string') return [];
+            const lines = content.split(/\r?\n/);
+            const channels = [];
+            let meta = null;
+
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue;
+
+                if (line.startsWith('#EXTINF:')) {
+                    const logoMatch = line.match(/tvg-logo="([^"]*)"/i);
+                    const groupMatch = line.match(/group-title="([^"]*)"/i);
+                    const commaIdx = line.lastIndexOf(',');
+                    const name = commaIdx !== -1 ? line.substring(commaIdx + 1).trim() : `Item ${channels.length + 1}`;
+                    const group = (groupMatch && groupMatch[1].trim()) ? groupMatch[1].trim() : 'Geral';
+                    meta = { name: name || `Item ${channels.length + 1}`, logo: logoMatch ? logoMatch[1].trim() : '', group };
+                } else if (!line.startsWith('#')) {
+                    if (/^https?:\/\//i.test(line)) {
+                        const info = meta || { name: `Stream ${channels.length + 1}`, logo: '', group: 'Geral' };
+                        const contentType = classifyItem(line, info.group, info.name);
+                        const item = {
+                            id: `m3u_${channels.length}`,
+                            name: info.name,
+                            logo: info.logo,
+                            group: info.group,
+                            url: line,
+                            contentType
+                        };
+                        if (contentType === 'series') {
+                            const epMeta = parseEpisodeMetadata(info.name, info.group);
+                            item.seriesName = epMeta.seriesName;
+                            item.seasonNum = epMeta.seasonNum;
+                            item.episodeNum = epMeta.episodeNum;
+                            item.episodeTitle = epMeta.episodeTitle;
+                        }
+                        channels.push(item);
+                    }
+                    meta = null;
+                }
+            }
+            return channels;
+        }
+
+        async function fetchXtreamSeriesCatalog(creds, useProxy) {
+            if (!creds) return [];
+            const baseApi = `${creds.origin}/player_api.php?username=${encodeURIComponent(creds.username)}&password=${encodeURIComponent(creds.password)}`;
+            const [catRes, seriesRes] = await Promise.allSettled([
+                smartFetch(`${baseApi}&action=get_series_categories`, useProxy, 10000),
+                smartFetch(`${baseApi}&action=get_series`, useProxy, 15000)
+            ]);
+
+            const catMap = {};
+            if (catRes.status === 'fulfilled') {
+                try { JSON.parse(catRes.value).forEach(c => { catMap[c.category_id] = c.category_name; }); } catch (e) {}
+            }
+
+            if (seriesRes.status === 'fulfilled') {
+                try {
+                    const list = JSON.parse(seriesRes.value);
+                    if (Array.isArray(list)) {
+                        return list.map(s => ({
+                            seriesId: s.series_id,
+                            name: (s.name || `Série ${s.series_id}`).trim(),
+                            cover: s.cover || '',
+                            group: catMap[s.category_id] || 'Séries',
+                            plot: s.plot || ''
+                        }));
+                    }
+                } catch (e) {}
+            }
+            return [];
+        }
+
+        async function loadXtreamSeriesEpisodes(seriesObj) {
+            if (!seriesObj || !seriesObj.xtreamSeriesId || !state.xtreamCreds || seriesObj.episodesLoaded) return seriesObj;
+            const creds = state.xtreamCreds;
+            const useProxy = state.connMode === 'proxy';
+            const infoUrl = `${creds.origin}/player_api.php?username=${encodeURIComponent(creds.username)}&password=${encodeURIComponent(creds.password)}&action=get_series_info&series_id=${seriesObj.xtreamSeriesId}`;
+
+            let rawText = null;
+            try { rawText = await smartFetch(infoUrl, useProxy, 12000); } catch (e) {
+                if (!useProxy) { try { rawText = await smartFetch(infoUrl, true, 12000); } catch (e2) {} }
+            }
+            if (!rawText) return seriesObj;
+
+            try {
+                const json = JSON.parse(rawText);
+                if (json.info && json.info.plot && !seriesObj.plot) seriesObj.plot = json.info.plot;
+                const seasonsObj = json.episodes || {};
+                const seasonsMap = new Map();
+
+                Object.keys(seasonsObj).forEach(seasonKey => {
+                    const sNum = parseInt(seasonKey, 10) || 1;
+                    const epArray = Array.isArray(seasonsObj[seasonKey]) ? seasonsObj[seasonKey] : [];
+                    const formattedEps = epArray.map((ep, idx) => {
+                        const eNum = parseInt(ep.episode_num, 10) || (idx + 1);
+                        const ext = ep.container_extension || 'mp4';
+                        const epTitle = (ep.title || `Episódio ${String(eNum).padStart(2, '0')}`).trim();
+                        return {
+                            id: `xt_ep_${seriesObj.xtreamSeriesId}_${sNum}_${eNum}_${ep.id}`,
+                            name: `${seriesObj.name} - T${String(sNum).padStart(2, '0')}E${String(eNum).padStart(2, '0')} - ${epTitle}`,
+                            episodeTitle: epTitle,
+                            seriesKey: seriesObj.key,
+                            seriesName: seriesObj.name,
+                            seasonNum: sNum,
+                            episodeNum: eNum,
+                            logo: (ep.info && ep.info.movie_image) ? ep.info.movie_image : seriesObj.cover,
+                            group: seriesObj.group,
+                            url: `${creds.origin}/series/${creds.username}/${creds.password}/${ep.id}.${ext}`,
+                            contentType: 'series'
+                        };
+                    });
+                    formattedEps.sort((a, b) => a.episodeNum - b.episodeNum);
+                    if (formattedEps.length > 0) seasonsMap.set(sNum, formattedEps);
+                });
+
+                if (seasonsMap.size > 0) {
+                    seriesObj.seasons = seasonsMap;
+                    seriesObj.episodesLoaded = true;
+                }
+            } catch (e) {}
+            return seriesObj;
+        }
+
+        function buildSeriesCatalog(channels, xtreamSeriesList = []) {
+            const map = new Map();
+            const normalizeKey = (name) => name.toLowerCase().replace(/[^a-z0-9\u00C0-\u017F]+/g, ' ').trim();
+
+            for (const ch of channels) {
+                if (ch.contentType !== 'series') continue;
+                const sName = ch.seriesName || ch.group || ch.name;
+                const key = normalizeKey(sName);
+                ch.seriesKey = key;
+
+                if (!map.has(key)) {
+                    map.set(key, {
+                        key,
+                        name: sName,
+                        cover: ch.logo || '',
+                        group: ch.group || 'Séries',
+                        plot: '',
+                        seasons: new Map(),
+                        xtreamSeriesId: null,
+                        episodesLoaded: true
+                    });
+                }
+                const entry = map.get(key);
+                if (!entry.cover && ch.logo) entry.cover = ch.logo;
+                const sNum = ch.seasonNum || 1;
+                if (!entry.seasons.has(sNum)) entry.seasons.set(sNum, []);
+                entry.seasons.get(sNum).push(ch);
+            }
+
+            map.forEach(entry => {
+                const sorted = new Map([...entry.seasons.entries()].sort((a, b) => a[0] - b[0]));
+                sorted.forEach(eps => eps.sort((a, b) => a.episodeNum - b.episodeNum));
+                entry.seasons = sorted;
+            });
+
+            for (const xs of xtreamSeriesList) {
+                const key = normalizeKey(xs.name);
+                if (!map.has(key)) {
+                    map.set(key, {
+                        key,
+                        name: xs.name,
+                        cover: xs.cover || '',
+                        group: xs.group || 'Séries',
+                        plot: xs.plot || '',
+                        seasons: new Map(),
+                        xtreamSeriesId: xs.seriesId,
+                        episodesLoaded: false
+                    });
+                } else {
+                    const existing = map.get(key);
+                    existing.xtreamSeriesId = xs.seriesId;
+                    if (!existing.cover && xs.cover) existing.cover = xs.cover;
+                    if (!existing.plot && xs.plot) existing.plot = xs.plot;
+                    if (existing.seasons.size === 0) existing.episodesLoaded = false;
+                }
+            }
+
+            state.seriesMap = map;
+            state.seriesCatalog = Array.from(map.values());
+        }
+
+        async function fetchViaXtreamFallbackAll(creds, useProxy) {
+            const baseApi = `${creds.origin}/player_api.php?username=${encodeURIComponent(creds.username)}&password=${encodeURIComponent(creds.password)}`;
+            const [liveCatTxt, liveTxt, vodCatTxt, vodTxt] = await Promise.allSettled([
+                smartFetch(`${baseApi}&action=get_live_categories`, useProxy, 10000),
+                smartFetch(`${baseApi}&action=get_live_streams`, useProxy, 15000),
+                smartFetch(`${baseApi}&action=get_vod_categories`, useProxy, 10000),
+                smartFetch(`${baseApi}&action=get_vod_streams`, useProxy, 15000)
+            ]);
+
+            const catMap = {};
+            if (liveCatTxt.status === 'fulfilled') {
+                try { JSON.parse(liveCatTxt.value).forEach(c => { catMap[c.category_id] = c.category_name; }); } catch (e) {}
+            }
+            if (vodCatTxt.status === 'fulfilled') {
+                try { JSON.parse(vodCatTxt.value).forEach(c => { catMap[c.category_id] = c.category_name; }); } catch (e) {}
+            }
+
+            const channels = [];
+            if (liveTxt.status === 'fulfilled') {
+                try {
+                    const lives = JSON.parse(liveTxt.value);
+                    if (Array.isArray(lives)) {
+                        for (const item of lives) {
+                            channels.push({
+                                id: `xt_live_${item.stream_id}`,
+                                name: item.name || `Canal ${item.stream_id}`,
+                                logo: item.stream_icon || '',
+                                group: catMap[item.category_id] || 'Ao Vivo',
+                                url: `${creds.origin}/live/${creds.username}/${creds.password}/${item.stream_id}.ts`,
+                                contentType: 'live'
+                            });
+                        }
+                    }
+                } catch (e) {}
+            }
+            if (vodTxt.status === 'fulfilled') {
+                try {
+                    const vods = JSON.parse(vodTxt.value);
+                    if (Array.isArray(vods)) {
+                        for (const item of vods) {
+                            const ext = item.container_extension || 'mp4';
+                            channels.push({
+                                id: `xt_vod_${item.stream_id}`,
+                                name: item.name || `Filme ${item.stream_id}`,
+                                logo: item.stream_icon || '',
+                                group: catMap[item.category_id] || 'Filmes',
+                                url: `${creds.origin}/movie/${creds.username}/${creds.password}/${item.stream_id}.${ext}`,
+                                contentType: 'movie'
+                            });
+                        }
+                    }
+                } catch (e) {}
+            }
+            return channels;
+        }
+
+        async function loadFromUrl(rawUrl, connMode = 'direct') {
+            const exactUrl = rawUrl.trim();
+            if (!exactUrl) return;
+
+            state.connMode = connMode;
+            dom.m3uUrlInput.value = exactUrl;
+            dom.modalConnMode.value = connMode;
+            dom.processM3uBtn.disabled = true;
+            dom.processM3uBtn.textContent = 'Carregando...';
+            dom.modalFeedback.classList.add('hidden');
+
+            const useProxy = connMode === 'proxy';
+            const xtreamCreds = extractXtreamCredentials(exactUrl);
+            state.xtreamCreds = xtreamCreds;
+
+            try {
+                let channels = [];
+                let xtreamSeriesList = [];
+
+                const [m3uResult, seriesResult] = await Promise.allSettled([
+                    (async () => {
+                        try {
+                            const text = await smartFetch(exactUrl, useProxy, 15000);
+                            return parseM3U(text);
+                        } catch (err) {
+                            if (!useProxy) return parseM3U(await smartFetch(exactUrl, true, 15000));
+                            throw err;
+                        }
+                    })(),
+                    (async () => {
+                        if (!xtreamCreds) return [];
+                        try { return await fetchXtreamSeriesCatalog(xtreamCreds, useProxy); } catch (e) {
+                            if (!useProxy) return await fetchXtreamSeriesCatalog(xtreamCreds, true);
+                            return [];
+                        }
+                    })()
+                ]);
+
+                if (m3uResult.status === 'fulfilled') channels = m3uResult.value;
+                if (seriesResult.status === 'fulfilled') xtreamSeriesList = seriesResult.value;
+
+                if (channels.length === 0 && xtreamCreds) {
+                    try { channels = await fetchViaXtreamFallbackAll(xtreamCreds, useProxy); } catch (e) {
+                        if (!useProxy) channels = await fetchViaXtreamFallbackAll(xtreamCreds, true);
+                    }
+                }
+
+                if (channels.length === 0 && xtreamSeriesList.length === 0) {
+                    dom.catalogEmptyTitle.textContent = 'Nenhum conteúdo carregado';
+                    dom.catalogEmptySubtitle.textContent = 'Verifique o endereço da lista ou tente alternar o Modo de Conexão para Via Proxy.';
+                    dom.modalFeedback.textContent = 'Não foi possível carregar itens desta URL. Verifique o link ou tente Via Proxy.';
+                    dom.modalFeedback.className = 'p-3 rounded-xl text-xs font-medium bg-red-500/10 border border-red-500/30 text-red-400';
+                    dom.modalFeedback.classList.remove('hidden');
+                    showToast('Nenhum item retornado pelo servidor', 'error');
+                    return;
+                }
+
+                applyDataset(channels, xtreamSeriesList);
+                await savePlaylistToCache(exactUrl, channels, xtreamSeriesList);
+                dom.importModal.classList.add('hidden');
+                showToast(`Catálogo pronto: ${channels.length} títulos e ${state.seriesCatalog.length} séries!`, 'success');
+            } catch (err) {
+                dom.modalFeedback.textContent = `Falha ao carregar: ${err?.message || String(err)}`;
+                dom.modalFeedback.className = 'p-3 rounded-xl text-xs font-medium bg-red-500/10 border border-red-500/30 text-red-400';
+                dom.modalFeedback.classList.remove('hidden');
+            } finally {
+                dom.processM3uBtn.disabled = false;
+                dom.processM3uBtn.textContent = 'Salvar & Carregar';
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 5. CONTINUE ONDE PAROU & MARCAÇÃO DE ASSISTIDO
+         * ============================================================================
+         */
+        function getProgressKey(item) {
+            return item.url || item.id;
+        }
+
+        function isItemWatched(item) {
+            if (!item) return false;
+            return Boolean(state.watchedItems[getProgressKey(item)]);
+        }
+
+        function setItemWatched(item, watched = true, silent = false) {
+            if (!item || item.contentType === 'live') return;
+            const key = getProgressKey(item);
+            if (watched) {
+                state.watchedItems[key] = { watchedAt: Date.now(), title: item.name, seriesKey: item.seriesKey || null };
+                delete state.watchProgress[key];
+                saveJsonStorage(PROGRESS_STORAGE_KEY, state.watchProgress);
+            } else {
+                delete state.watchedItems[key];
+            }
+            saveJsonStorage(WATCHED_STORAGE_KEY, state.watchedItems);
+
+            updateCurrentWatchedUI();
+            renderContinueWatching();
+            renderHeroBanner();
+            if (state.modalSeries) renderModalEpisodesList();
+            if (!silent) showToast(watched ? 'Marcado como assistido ✓' : 'Marcação removida', 'success');
+        }
+
+        function updateCurrentWatchedUI() {
+            const ch = state.currentChannel;
+            if (!ch || ch.contentType === 'live') {
+                dom.currentWatchedBadge.classList.add('hidden');
+                dom.toggleWatchedBtn.classList.add('hidden');
+                return;
+            }
+            const watched = isItemWatched(ch);
+            dom.toggleWatchedBtn.classList.remove('hidden');
+            if (watched) {
+                dom.currentWatchedBadge.classList.remove('hidden');
+                dom.toggleWatchedBtnText.textContent = 'Assistido ✓';
+                dom.toggleWatchedBtn.className = 'px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition-all flex items-center gap-1.5';
+            } else {
+                dom.currentWatchedBadge.classList.add('hidden');
+                dom.toggleWatchedBtnText.textContent = 'Marcar como assistido';
+                dom.toggleWatchedBtn.className = 'px-3 py-2 rounded-xl bg-dark-800 hover:bg-dark-700 border border-dark-700 text-zinc-200 text-xs font-medium transition-all flex items-center gap-1.5';
+            }
+        }
+
+        function recordPlaybackProgress(video) {
+            const ch = state.currentChannel;
+            if (!ch || ch.contentType === 'live' || !video || !isFinite(video.duration) || video.duration <= 30) return;
+
+            const current = video.currentTime;
+            const duration = video.duration;
+            const ratio = current / duration;
+
+            if (ratio >= 0.90) {
+                if (!isItemWatched(ch)) {
+                    setItemWatched(ch, true, true);
+                    showToast('Concluído e marcado como assistido ✓', 'success');
+                }
+                return;
+            }
+
+            const now = Date.now();
+            if (current > 10 && ratio < 0.92 && (now - state.lastProgressSaveTs) >= 5000) {
+                state.lastProgressSaveTs = now;
+                const key = getProgressKey(ch);
+                state.watchProgress[key] = {
+                    key,
+                    id: ch.id,
+                    name: ch.name,
+                    episodeTitle: ch.episodeTitle || '',
+                    seriesName: ch.seriesName || '',
+                    seriesKey: ch.seriesKey || '',
+                    seasonNum: ch.seasonNum || null,
+                    episodeNum: ch.episodeNum || null,
+                    logo: ch.logo || '',
+                    group: ch.group || '',
+                    url: ch.url,
+                    contentType: ch.contentType,
+                    currentTime: Math.floor(current),
+                    duration: Math.floor(duration),
+                    updatedAt: now
+                };
+                saveJsonStorage(PROGRESS_STORAGE_KEY, state.watchProgress);
+                renderContinueWatching();
+            }
+        }
+
+        function formatDurationSeconds(sec) {
+            const total = Math.max(0, Math.floor(sec));
+            const h = Math.floor(total / 3600);
+            const m = Math.floor((total % 3600) / 60);
+            const s = total % 60;
+            return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(s).padStart(2, '0')}s`;
+        }
+
+        function getContinueEntries() {
+            return Object.values(state.watchProgress)
+                .filter(item => item && item.currentTime > 10 && item.duration > 30 && (item.currentTime / item.duration) < 0.92)
+                .sort((a, b) => b.updatedAt - a.updatedAt);
+        }
+
+        /**
+         * ============================================================================
+         * 6. VITRINE ESTILO NETFLIX (HERO + CONTINUE + FILEIRAS POR CATEGORIA)
+         * ============================================================================
+         */
+        function applyDataset(channels, xtreamSeriesList = []) {
+            state.allChannels = channels;
+            state.selectedCategory = 'ALL';
+            buildSeriesCatalog(channels, xtreamSeriesList);
+            updateDrawerCounts();
+            renderDrawerCategories();
+            renderCatalogView();
+        }
+
+        function openNavDrawer() {
+            state.isDrawerOpen = true;
+            dom.drawerBackdrop.classList.remove('hidden');
+            dom.navDrawer.classList.remove('-translate-x-full');
+            dom.navDrawer.setAttribute('aria-hidden', 'false');
+            updateDrawerCounts();
+            renderDrawerCategories();
+        }
+
+        function closeNavDrawer() {
+            state.isDrawerOpen = false;
+            dom.drawerBackdrop.classList.add('hidden');
+            dom.navDrawer.classList.add('-translate-x-full');
+            dom.navDrawer.setAttribute('aria-hidden', 'true');
+        }
+
+        function updateDrawerCounts() {
+            const liveCount = state.allChannels.filter(c => c.contentType === 'live').length;
+            const movieCount = state.allChannels.filter(c => c.contentType === 'movie').length;
+            const seriesCount = state.seriesCatalog.length;
+            const totalCount = liveCount + movieCount + seriesCount;
+
+            dom.drawerCountAll.textContent = totalCount;
+            dom.drawerCountLive.textContent = liveCount;
+            dom.drawerCountMovie.textContent = movieCount;
+            dom.drawerCountSeries.textContent = seriesCount;
+        }
+
+        function renderDrawerCategories() {
+            const nav = state.activeNav;
+            const catCountMap = new Map();
+
+            if (nav === 'all' || nav === 'series') {
+                for (const s of state.seriesCatalog) {
+                    const g = s.group || 'Séries';
+                    catCountMap.set(g, (catCountMap.get(g) || 0) + 1);
+                }
+            }
+
+            if (nav !== 'series') {
+                for (const ch of state.allChannels) {
+                    if (ch.contentType === 'series') continue;
+                    if (nav !== 'all' && ch.contentType !== nav) continue;
+                    const g = ch.group || 'Geral';
+                    catCountMap.set(g, (catCountMap.get(g) || 0) + 1);
+                }
+            }
+
+            dom.drawerResetCategoryBtn.classList.toggle('hidden', state.selectedCategory === 'ALL');
+            dom.drawerCategoriesList.innerHTML = '';
+
+            const allCatBtn = document.createElement('button');
+            allCatBtn.type = 'button';
+            const isAllActive = state.selectedCategory === 'ALL';
+            allCatBtn.className = isAllActive
+                ? 'w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold bg-brand-600/20 border border-brand-500/40 text-brand-300'
+                : 'w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:bg-dark-800 hover:text-zinc-200 transition-colors';
+            allCatBtn.innerHTML = `
+                <span class="truncate">Todas as Categorias</span>
+                <span class="text-[10px] font-bold text-zinc-500">${catCountMap.size}</span>
+            `;
+            allCatBtn.addEventListener('click', () => {
+                state.selectedCategory = 'ALL';
+                renderDrawerCategories();
+                renderCatalogView();
+                closeNavDrawer();
+            });
+            dom.drawerCategoriesList.appendChild(allCatBtn);
+
+            const sortedCats = Array.from(catCountMap.entries()).sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'));
+            sortedCats.forEach(([catName, count]) => {
+                const isActive = state.selectedCategory === catName;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = isActive
+                    ? 'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-brand-600/20 border border-brand-500/40 text-brand-300'
+                    : 'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-medium text-zinc-300 hover:bg-dark-800 hover:text-white transition-colors';
+                btn.innerHTML = `
+                    <span class="truncate text-left">${escapeHtml(catName)}</span>
+                    <span class="px-1.5 py-0.5 rounded-md bg-dark-950/80 text-[10px] font-bold text-zinc-400 shrink-0">${count}</span>
+                `;
+                btn.addEventListener('click', () => {
+                    state.selectedCategory = catName;
+                    renderDrawerCategories();
+                    renderCatalogView();
+                    closeNavDrawer();
+                });
+                dom.drawerCategoriesList.appendChild(btn);
+            });
+        }
+
+        function renderCatalogView() {
+            const hasContent = state.allChannels.length > 0 || state.seriesCatalog.length > 0;
+            if (!hasContent) {
+                dom.catalogEmptyState.classList.remove('hidden');
+                dom.catalogContent.classList.add('hidden');
+                return;
+            }
+
+            dom.catalogEmptyState.classList.add('hidden');
+            dom.catalogContent.classList.remove('hidden');
+
+            const hasCategoryFilter = state.selectedCategory !== 'ALL';
+            if (hasCategoryFilter) {
+                const navLabels = { all: 'Todos', live: 'Ao Vivo', movie: 'Filmes', series: 'Séries' };
+                dom.activeFilterBar.classList.remove('hidden');
+                dom.activeFilterLabel.textContent = `${navLabels[state.activeNav] || 'Todos'} • Categoria: ${state.selectedCategory}`;
+            } else {
+                dom.activeFilterBar.classList.add('hidden');
+            }
+
+            renderHeroBanner();
+            renderContinueWatching();
+            buildAndRenderCategoryRows();
+        }
+
+        function renderHeroBanner() {
+            const continueEntries = getContinueEntries();
+            const q = state.searchQuery.trim();
+
+            if (q || state.selectedCategory !== 'ALL') {
+                dom.heroBanner.classList.add('hidden');
+                return;
+            }
+            dom.heroBanner.classList.remove('hidden');
+
+            if (continueEntries.length > 0) {
+                const recent = continueEntries[0];
+                const isSeries = recent.contentType === 'series';
+                const title = isSeries ? (recent.seriesName || recent.name) : recent.name;
+                const fallbackImg = `https://placehold.co/400x600/18181c/818cf8?text=${encodeURIComponent(title.substring(0, 2).toUpperCase())}`;
+                const poster = recent.logo || fallbackImg;
+                const pct = Math.min(98, Math.max(3, Math.round((recent.currentTime / recent.duration) * 100)));
+                const remaining = Math.max(0, recent.duration - recent.currentTime);
+
+                dom.heroBackdropImg.src = poster;
+                dom.heroPosterImg.src = poster;
+                dom.heroBadge.textContent = 'Continue Assistindo';
+                dom.heroCategoryTag.textContent = recent.group || (isSeries ? 'Série' : 'Filme');
+                dom.heroTitle.textContent = title;
+                dom.heroSubtitle.textContent = isSeries
+                    ? `Temporada ${recent.seasonNum || 1} • Episódio ${recent.episodeNum || 1}${recent.episodeTitle ? ` — ${recent.episodeTitle}` : ''}`
+                    : 'Retome exatamente do ponto onde você parou';
+
+                dom.heroProgressWrapper.classList.remove('hidden');
+                dom.heroProgressLabel.textContent = `Parou em ${formatDurationSeconds(recent.currentTime)}`;
+                dom.heroRemainingLabel.textContent = `Faltam ${formatDurationSeconds(remaining)}`;
+                dom.heroProgressBar.style.width = `${pct}%`;
+
+                dom.heroPrimaryPlayText.textContent = `Continuar (${formatDurationSeconds(recent.currentTime)})`;
+                dom.heroPrimaryPlayBtn.onclick = () => playChannel(recent, null, recent.currentTime);
+
+                const seriesObj = isSeries && recent.seriesKey ? state.seriesMap.get(recent.seriesKey) : null;
+                if (seriesObj) {
+                    dom.heroSecondaryDetailsBtn.classList.remove('hidden');
+                    dom.heroSecondaryDetailsBtn.onclick = () => openSeriesDetailModal(seriesObj);
+                } else {
+                    dom.heroSecondaryDetailsBtn.classList.add('hidden');
+                }
+                return;
+            }
+
+            dom.heroProgressWrapper.classList.add('hidden');
+            let candidate = null;
+            if (state.activeNav === 'series' && state.seriesCatalog.length > 0) {
+                candidate = { isSeries: true, data: state.seriesCatalog[0] };
+            } else if (state.activeNav === 'movie') {
+                const m = state.allChannels.find(c => c.contentType === 'movie');
+                if (m) candidate = { isSeries: false, data: m };
+            } else if (state.activeNav === 'live') {
+                const l = state.allChannels.find(c => c.contentType === 'live');
+                if (l) candidate = { isSeries: false, data: l };
+            } else {
+                const m = state.allChannels.find(c => c.contentType === 'movie');
+                if (m) candidate = { isSeries: false, data: m };
+                else if (state.seriesCatalog.length > 0) candidate = { isSeries: true, data: state.seriesCatalog[0] };
+                else if (state.allChannels.length > 0) candidate = { isSeries: false, data: state.allChannels[0] };
+            }
+
+            if (!candidate) {
+                dom.heroBanner.classList.add('hidden');
+                return;
+            }
+
+            const item = candidate.data;
+            const title = item.name;
+            const fallbackImg = `https://placehold.co/400x600/18181c/818cf8?text=${encodeURIComponent(title.substring(0, 2).toUpperCase())}`;
+            const poster = (candidate.isSeries ? item.cover : item.logo) || fallbackImg;
+
+            dom.heroBackdropImg.src = poster;
+            dom.heroPosterImg.src = poster;
+            dom.heroBadge.textContent = candidate.isSeries ? 'Série em Destaque' : (item.contentType === 'movie' ? 'Filme em Destaque' : 'Ao Vivo');
+            dom.heroCategoryTag.textContent = item.group || 'Catálogo';
+            dom.heroTitle.textContent = title;
+            dom.heroSubtitle.textContent = candidate.isSeries
+                ? (item.plot || 'Explore temporadas e episódios completos.')
+                : 'Pronto para reprodução imediata com buffer otimizado.';
+
+            if (candidate.isSeries) {
+                dom.heroPrimaryPlayText.textContent = 'Assistir Série';
+                dom.heroPrimaryPlayBtn.onclick = () => openSeriesDetailModal(item, true);
+                dom.heroSecondaryDetailsBtn.classList.remove('hidden');
+                dom.heroSecondaryDetailsBtn.onclick = () => openSeriesDetailModal(item, false);
+            } else {
+                dom.heroPrimaryPlayText.textContent = 'Assistir Agora';
+                dom.heroPrimaryPlayBtn.onclick = () => playChannel(item);
+                dom.heroSecondaryDetailsBtn.classList.add('hidden');
+            }
+        }
+
+        function renderContinueWatching() {
+            const entries = getContinueEntries();
+            if (entries.length === 0 || state.searchQuery.trim() !== '') {
+                dom.continueWatchingSection.classList.add('hidden');
+                return;
+            }
+
+            dom.continueWatchingSection.classList.remove('hidden');
+            dom.continueWatchingList.innerHTML = '';
+
+            entries.slice(0, 15).forEach(entry => {
+                const pct = Math.min(98, Math.max(3, Math.round((entry.currentTime / entry.duration) * 100)));
+                const remaining = Math.max(0, entry.duration - entry.currentTime);
+                const isSeries = entry.contentType === 'series';
+                const displayTitle = isSeries ? (entry.seriesName || entry.name) : entry.name;
+                const fallbackImg = `https://placehold.co/240x360/18181c/818cf8?text=${encodeURIComponent(displayTitle.substring(0, 2).toUpperCase())}`;
+                const subBadge = isSeries
+                    ? `T${String(entry.seasonNum || 1).padStart(2, '0')} • E${String(entry.episodeNum || 1).padStart(2, '0')}${entry.episodeTitle ? ` — ${entry.episodeTitle}` : ''}`
+                    : `Faltam ${formatDurationSeconds(remaining)}`;
+
+                const card = document.createElement('div');
+                card.className = 'w-40 sm:w-44 shrink-0 bg-dark-900 border border-dark-800 hover:border-brand-500/60 rounded-2xl overflow-hidden flex flex-col transition-all group relative shadow-lg';
+                card.innerHTML = `
+                    <div class="relative aspect-[2/3] bg-dark-950 overflow-hidden cursor-pointer resume-trigger">
+                        <img src="${entry.logo || fallbackImg}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${fallbackImg}';" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        <div class="absolute inset-0 bg-gradient-to-t from-dark-950 via-dark-950/20 to-transparent"></div>
+                        <button type="button" class="remove-continue-btn absolute top-2 right-2 w-7 h-7 rounded-full bg-black/75 hover:bg-red-600 text-zinc-200 hover:text-white flex items-center justify-center transition-colors" title="Remover">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                        <div class="absolute bottom-2 left-2 right-2">
+                            <span class="inline-block px-2 py-0.5 rounded-md bg-brand-600 text-[10px] font-bold text-white shadow">
+                                Retomar ${formatDurationSeconds(entry.currentTime)}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="w-full h-1.5 bg-dark-800">
+                        <div class="h-full bg-brand-500" style="width: ${pct}%"></div>
+                    </div>
+                    <div class="p-2.5 cursor-pointer resume-trigger">
+                        <h4 class="text-xs font-bold text-white truncate">${escapeHtml(displayTitle)}</h4>
+                        <p class="text-[11px] text-zinc-400 truncate mt-0.5">${escapeHtml(subBadge)}</p>
+                    </div>
+                `;
+
+                card.querySelectorAll('.resume-trigger').forEach(el => {
+                    el.addEventListener('click', () => playChannel(entry, null, entry.currentTime));
+                });
+                card.querySelector('.remove-continue-btn').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    delete state.watchProgress[entry.key];
+                    saveJsonStorage(PROGRESS_STORAGE_KEY, state.watchProgress);
+                    renderContinueWatching();
+                    renderHeroBanner();
+                });
+
+                dom.continueWatchingList.appendChild(card);
+            });
+        }
+
+        function buildAndRenderCategoryRows() {
+            const nav = state.activeNav;
+            const selectedCat = state.selectedCategory;
+            const q = state.searchQuery.toLowerCase().trim();
+            const groupMap = new Map();
+
+            const pushToGroup = (groupName, cardItem) => {
+                const g = groupName || 'Geral';
+                if (selectedCat !== 'ALL' && g !== selectedCat) return;
+                if (!groupMap.has(g)) groupMap.set(g, []);
+                groupMap.get(g).push(cardItem);
+            };
+
+            if (nav === 'all' || nav === 'series') {
+                for (const s of state.seriesCatalog) {
+                    if (q && !s.name.toLowerCase().includes(q) && !s.group.toLowerCase().includes(q)) continue;
+                    pushToGroup(s.group, { isSeries: true, data: s });
+                }
+            }
+
+            if (nav !== 'series') {
+                for (const ch of state.allChannels) {
+                    if (ch.contentType === 'series') continue;
+                    if (nav !== 'all' && ch.contentType !== nav) continue;
+                    if (q && !ch.name.toLowerCase().includes(q) && !ch.group.toLowerCase().includes(q)) continue;
+                    pushToGroup(ch.group, { isSeries: false, data: ch });
+                }
+            }
+
+            state.groupedRows = Array.from(groupMap.entries()).map(([title, items]) => ({ title, items }));
+            dom.catalogRowsContainer.innerHTML = '';
+            state.renderedRowCount = 0;
+
+            if (state.groupedRows.length === 0) {
+                dom.catalogRowsContainer.innerHTML = `
+                    <div class="py-12 text-center bg-dark-900/60 border border-dark-800 rounded-2xl">
+                        <p class="text-sm font-semibold text-zinc-300">Nenhum título encontrado para este filtro</p>
+                        <p class="text-xs text-zinc-500 mt-1">Tente buscar outro nome ou alternar as opções no menu lateral.</p>
+                    </div>
+                `;
+                dom.loadMoreRowsWrapper.classList.add('hidden');
+                return;
+            }
+
+            if (selectedCat !== 'ALL' && state.groupedRows.length === 1) {
+                const singleRow = state.groupedRows[0];
+                const gridSection = document.createElement('section');
+                gridSection.className = 'space-y-4';
+                gridSection.innerHTML = `
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-1.5 h-5 rounded-full bg-brand-500"></span>
+                        <h3 class="text-base sm:text-lg font-extrabold text-white">${escapeHtml(singleRow.title)}</h3>
+                        <span class="px-2.5 py-0.5 rounded-full bg-dark-900 border border-dark-800 text-xs font-bold text-zinc-400">${singleRow.items.length}</span>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4"></div>
+                `;
+                const gridContainer = gridSection.querySelector('.grid');
+                singleRow.items.slice(0, 120).forEach(entry => {
+                    const card = createPosterCard(entry);
+                    card.classList.remove('w-36', 'sm:w-44', 'shrink-0');
+                    card.classList.add('w-full');
+                    gridContainer.appendChild(card);
+                });
+                dom.catalogRowsContainer.appendChild(gridSection);
+                dom.loadMoreRowsWrapper.classList.add('hidden');
+                return;
+            }
+
+            renderMoreCategoryRows();
+        }
+
+        function renderMoreCategoryRows() {
+            const total = state.groupedRows.length;
+            const end = Math.min(state.renderedRowCount + ROWS_PER_PAGE, total);
+
+            for (let i = state.renderedRowCount; i < end; i++) {
+                const row = state.groupedRows[i];
+                const rowEl = createNetflixRowElement(row.title, row.items);
+                dom.catalogRowsContainer.appendChild(rowEl);
+            }
+
+            state.renderedRowCount = end;
+            dom.loadMoreRowsWrapper.classList.toggle('hidden', state.renderedRowCount >= total);
+        }
+
+        function createNetflixRowElement(categoryTitle, items) {
+            const section = document.createElement('section');
+            section.className = 'space-y-3 group/row';
+
+            const visibleItems = items.slice(0, ITEMS_PER_ROW);
+
+            section.innerHTML = `
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-1.5 h-5 rounded-full bg-brand-500 shrink-0"></span>
+                        <h3 class="text-sm sm:text-base font-extrabold text-white truncate">${escapeHtml(categoryTitle)}</h3>
+                        <span class="px-2 py-0.5 rounded-full bg-dark-900 border border-dark-800 text-[10px] font-bold text-zinc-400 shrink-0">${items.length}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" class="row-scroll-left p-1.5 rounded-xl bg-dark-900 hover:bg-dark-800 border border-dark-800 text-zinc-300 transition-colors" title="Rolar para esquerda">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                        </button>
+                        <button type="button" class="row-scroll-right p-1.5 rounded-xl bg-dark-900 hover:bg-dark-800 border border-dark-800 text-zinc-300 transition-colors" title="Rolar para direita">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="row-track flex items-stretch gap-3.5 overflow-x-auto no-scrollbar scroll-smooth pb-2"></div>
+            `;
+
+            const track = section.querySelector('.row-track');
+            section.querySelector('.row-scroll-left').addEventListener('click', () => track.scrollBy({ left: -640, behavior: 'smooth' }));
+            section.querySelector('.row-scroll-right').addEventListener('click', () => track.scrollBy({ left: 640, behavior: 'smooth' }));
+
+            visibleItems.forEach(entry => {
+                const card = createPosterCard(entry);
+                track.appendChild(card);
+            });
+
+            return section;
+        }
+
+        function createPosterCard(entry) {
+            const isSeries = entry.isSeries;
+            const item = entry.data;
+            const title = item.name;
+            const fallbackImg = `https://placehold.co/240x360/18181c/818cf8?text=${encodeURIComponent(title.substring(0, 2).toUpperCase())}`;
+            const poster = (isSeries ? item.cover : item.logo) || fallbackImg;
+            const isLive = !isSeries && item.contentType === 'live';
+
+            let topBadgeHtml = '';
+            let bottomProgressHtml = '';
+
+            if (isSeries) {
+                const stats = getSeriesWatchedStats(item);
+                if (stats.total > 0 && stats.watched === stats.total) {
+                    topBadgeHtml = `<span class="px-2 py-0.5 rounded-md bg-emerald-600/95 text-white text-[10px] font-bold shadow">Assistido ✓</span>`;
+                } else if (stats.watched > 0) {
+                    topBadgeHtml = `<span class="px-2 py-0.5 rounded-md bg-emerald-600/90 text-white text-[10px] font-bold shadow">${stats.watched}/${stats.total} eps</span>`;
+                } else {
+                    topBadgeHtml = `<span class="px-2 py-0.5 rounded-md bg-brand-600/90 text-white text-[10px] font-bold shadow">SÉRIE</span>`;
+                }
+            } else if (isLive) {
+                topBadgeHtml = `<span class="px-2 py-0.5 rounded-md bg-red-600/90 text-white text-[10px] font-bold shadow flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>AO VIVO</span>`;
+            } else {
+                const watched = isItemWatched(item);
+                const prog = state.watchProgress[getProgressKey(item)];
+                if (watched) {
+                    topBadgeHtml = `<span class="px-2 py-0.5 rounded-md bg-emerald-600/95 text-white text-[10px] font-bold shadow">Assistido ✓</span>`;
+                } else if (prog && prog.duration > 0) {
+                    const pct = Math.min(98, Math.max(4, Math.round((prog.currentTime / prog.duration) * 100)));
+                    topBadgeHtml = `<span class="px-2 py-0.5 rounded-md bg-brand-600/95 text-white text-[10px] font-bold shadow">${pct}%</span>`;
+                    bottomProgressHtml = `<div class="w-full h-1 bg-dark-800"><div class="h-full bg-brand-500" style="width:${pct}%"></div></div>`;
+                }
+            }
+
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'w-36 sm:w-44 shrink-0 bg-dark-900 border border-dark-800/90 hover:border-brand-500/70 rounded-2xl overflow-hidden flex flex-col text-left transition-all duration-200 hover:-translate-y-1 hover:shadow-xl hover:shadow-brand-500/10 group';
+
+            card.innerHTML = `
+                <div class="relative w-full ${isLive ? 'aspect-video bg-dark-950 p-3' : 'aspect-[2/3] bg-dark-950'} overflow-hidden">
+                    <img src="${poster}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${fallbackImg}';" class="w-full h-full ${isLive ? 'object-contain' : 'object-cover'} group-hover:scale-105 transition-transform duration-300">
+                    <div class="absolute inset-0 bg-gradient-to-t from-dark-950/90 via-transparent to-transparent opacity-80"></div>
+                    <div class="absolute top-2 left-2">${topBadgeHtml}</div>
+                    <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/35">
+                        <div class="w-11 h-11 rounded-full bg-brand-600 text-white flex items-center justify-center shadow-xl">
+                            <svg class="w-5 h-5 fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        </div>
+                    </div>
+                </div>
+                ${bottomProgressHtml}
+                <div class="p-2.5 w-full">
+                    <h4 class="text-xs font-bold text-zinc-100 group-hover:text-white truncate">${escapeHtml(title)}</h4>
+                    <p class="text-[11px] text-zinc-500 truncate mt-0.5">${escapeHtml(item.group)}</p>
+                </div>
+            `;
+
+            card.addEventListener('click', () => {
+                if (isSeries) {
+                    openSeriesDetailModal(item, false);
+                } else {
+                    playChannel(item);
+                }
+            });
+
+            return card;
+        }
+
+        function getSeriesWatchedStats(series) {
+            let total = 0, watched = 0;
+            if (series && series.seasons) {
+                series.seasons.forEach(eps => eps.forEach(ep => {
+                    total++;
+                    if (isItemWatched(ep)) watched++;
+                }));
+            }
+            return { total, watched };
+        }
+
+        /**
+         * ============================================================================
+         * 7. MODAL DE DETALHES DA SÉRIE (TEMPORADAS E EPISÓDIOS)
+         * ============================================================================
+         */
+        async function openSeriesDetailModal(seriesObj, autoPlayFirst = false) {
+            state.modalSeries = seriesObj;
+            dom.seriesDetailModal.classList.remove('hidden');
+
+            const fallbackImg = `https://placehold.co/240x360/18181c/818cf8?text=${encodeURIComponent(seriesObj.name.substring(0, 2).toUpperCase())}`;
+            dom.modalSeriesPoster.src = seriesObj.cover || fallbackImg;
+            dom.modalSeriesTitle.textContent = seriesObj.name;
+            dom.modalSeriesGroup.textContent = seriesObj.group || 'Séries';
+            dom.modalSeriesPlot.textContent = seriesObj.plot || 'Carregando temporadas e episódios...';
+            dom.modalSeriesStats.textContent = 'Carregando...';
+            dom.modalEpisodesList.innerHTML = '<div class="py-10 text-center text-xs text-zinc-400">Buscando temporadas e episódios...</div>';
+
+            if (!seriesObj.episodesLoaded && seriesObj.xtreamSeriesId) {
+                await loadXtreamSeriesEpisodes(seriesObj);
+            }
+
+            dom.modalSeriesPlot.textContent = seriesObj.plot || 'Selecione a temporada abaixo para assistir aos episódios ou marcar como assistido.';
+            const seasonKeys = Array.from(seriesObj.seasons.keys()).sort((a, b) => a - b);
+
+            if (seasonKeys.length === 0) {
+                dom.modalSeriesStats.textContent = '0 episódios';
+                dom.modalSeasonSelect.innerHTML = '<option value="1">Sem temporadas</option>';
+                dom.modalEpisodesList.innerHTML = '<div class="py-10 text-center text-xs text-zinc-500">Nenhum episódio disponível para esta série.</div>';
+                return;
+            }
+
+            let targetEp = null;
+            for (const sNum of seasonKeys) {
+                const eps = seriesObj.seasons.get(sNum) || [];
+                const inProgress = eps.find(ep => state.watchProgress[getProgressKey(ep)]);
+                if (inProgress) { targetEp = inProgress; break; }
+            }
+            if (!targetEp) {
+                for (const sNum of seasonKeys) {
+                    const eps = seriesObj.seasons.get(sNum) || [];
+                    const unwatched = eps.find(ep => !isItemWatched(ep));
+                    if (unwatched) { targetEp = unwatched; break; }
+                }
+            }
+            if (!targetEp) {
+                targetEp = (seriesObj.seasons.get(seasonKeys[0]) || [])[0];
+            }
+
+            state.modalSeason = targetEp ? targetEp.seasonNum : seasonKeys[0];
+            dom.modalSeasonSelect.innerHTML = '';
+            seasonKeys.forEach(sNum => {
+                const eps = seriesObj.seasons.get(sNum) || [];
+                const opt = document.createElement('option');
+                opt.value = String(sNum);
+                opt.textContent = `Temporada ${sNum} (${eps.length} eps)`;
+                dom.modalSeasonSelect.appendChild(opt);
+            });
+            dom.modalSeasonSelect.value = String(state.modalSeason);
+
+            if (targetEp) {
+                const prog = state.watchProgress[getProgressKey(targetEp)];
+                const sStr = String(targetEp.seasonNum).padStart(2, '0');
+                const eStr = String(targetEp.episodeNum).padStart(2, '0');
+                dom.modalSeriesResumeText.textContent = prog
+                    ? `Continuar T${sStr} • E${eStr} (${formatDurationSeconds(prog.currentTime)})`
+                    : `Assistir T${sStr} • E${eStr}`;
+                dom.modalSeriesResumeBtn.onclick = () => {
+                    dom.seriesDetailModal.classList.add('hidden');
+                    playChannel(targetEp, null, prog ? prog.currentTime : 0);
+                };
+
+                if (autoPlayFirst) {
+                    dom.seriesDetailModal.classList.add('hidden');
+                    playChannel(targetEp, null, prog ? prog.currentTime : 0);
+                    return;
+                }
+            }
+
+            renderModalEpisodesList();
+        }
+
+        function renderModalEpisodesList() {
+            const seriesObj = state.modalSeries;
+            if (!seriesObj) return;
+
+            const stats = getSeriesWatchedStats(seriesObj);
+            dom.modalSeriesStats.textContent = stats.total > 0 && stats.watched === stats.total
+                ? `Série Concluída (${stats.watched}/${stats.total}) ✓`
+                : `${stats.watched}/${stats.total} assistidos`;
+
+            const eps = seriesObj.seasons.get(state.modalSeason) || [];
+            dom.modalEpisodesList.innerHTML = '';
+
+            eps.forEach(ep => {
+                const watched = isItemWatched(ep);
+                const prog = state.watchProgress[getProgressKey(ep)];
+                const eStr = String(ep.episodeNum).padStart(2, '0');
+
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between gap-3 p-3 rounded-xl bg-dark-900 hover:bg-dark-800 border border-dark-800 transition-all';
+
+                row.innerHTML = `
+                    <button type="button" class="play-ep-btn flex-1 min-w-0 flex items-center gap-3 text-left">
+                        <div class="w-9 h-9 rounded-xl ${watched ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-dark-800 text-brand-400 border border-dark-700'} flex items-center justify-center text-xs font-extrabold shrink-0">
+                            ${eStr}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(ep.episodeTitle || `Episódio ${eStr}`)}</div>
+                            <div class="flex items-center gap-2 mt-0.5">
+                                ${watched
+                                    ? '<span class="text-[11px] font-bold text-emerald-400">Assistido ✓</span>'
+                                    : prog
+                                        ? `<span class="text-[11px] font-semibold text-brand-400">Parou em ${formatDurationSeconds(prog.currentTime)}</span>`
+                                        : `<span class="text-[11px] text-zinc-500">Temporada ${ep.seasonNum} • Episódio ${ep.episodeNum}</span>`
+                                }
+                            </div>
+                        </div>
+                    </button>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" class="watch-ep-toggle px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition-colors ${
+                            watched
+                                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                : 'bg-dark-800 hover:bg-dark-700 border-dark-700 text-zinc-400 hover:text-emerald-400'
+                        }" title="Marcar/desmarcar assistido">
+                            ${watched ? 'Assistido ✓' : 'Marcar'}
+                        </button>
+                        <button type="button" class="play-ep-btn px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shadow">
+                            Assistir
+                        </button>
+                    </div>
+                `;
+
+                row.querySelectorAll('.play-ep-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        dom.seriesDetailModal.classList.add('hidden');
+                        playChannel(ep, null, prog ? prog.currentTime : 0);
+                    });
+                });
+
+                row.querySelector('.watch-ep-toggle').addEventListener('click', () => {
+                    setItemWatched(ep, !watched);
+                });
+
+                dom.modalEpisodesList.appendChild(row);
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 8. PRÓXIMO EPISÓDIO & AVISO DE NOVA TEMPORADA (COM PULO AUTO ON/OFF)
+         * ============================================================================
+         */
+        function computeNextEpisodeInfo(currentEp) {
+            if (!currentEp || currentEp.contentType !== 'series' || !currentEp.seriesKey) return null;
+            const series = state.seriesMap.get(currentEp.seriesKey);
+            if (!series || !series.seasons || series.seasons.size === 0) return null;
+
+            const seasonNumbers = Array.from(series.seasons.keys()).sort((a, b) => a - b);
+            const curSeason = currentEp.seasonNum || 1;
+            const curSeasonEps = series.seasons.get(curSeason) || [];
+            const idxInSeason = curSeasonEps.findIndex(ep => ep.id === currentEp.id || ep.episodeNum === currentEp.episodeNum);
+
+            if (idxInSeason !== -1 && idxInSeason + 1 < curSeasonEps.length) {
+                return { episode: curSeasonEps[idxInSeason + 1], isNewSeason: false, fromSeason: curSeason, toSeason: curSeason };
+            }
+
+            const nextSeasonNum = seasonNumbers.find(s => s > curSeason);
+            if (nextSeasonNum !== undefined) {
+                const nextSeasonEps = series.seasons.get(nextSeasonNum) || [];
+                if (nextSeasonEps.length > 0) {
+                    return { episode: nextSeasonEps[0], isNewSeason: true, fromSeason: curSeason, toSeason: nextSeasonNum };
+                }
+            }
+            return null;
+        }
+
+        function updateSeriesPlaybackUI() {
+            hideNextEpisodeOverlay();
+            const ch = state.currentChannel;
+            const nextInfo = computeNextEpisodeInfo(ch);
+            state.nextEpisodeInfo = nextInfo;
+
+            if (!ch || ch.contentType !== 'series') {
+                dom.seriesPlaybackBanner.classList.add('hidden');
+                return;
+            }
+
+            dom.seriesPlaybackBanner.classList.remove('hidden');
+            const seriesObj = state.seriesMap.get(ch.seriesKey);
+            dom.bannerOpenSeasonsBtn.onclick = () => { if (seriesObj) openSeriesDetailModal(seriesObj, false); };
+
+            if (!nextInfo) {
+                dom.bannerNewSeasonBadge.classList.add('hidden');
+                dom.bannerNextEpisodeLabel.textContent = 'Último episódio disponível da série';
+                dom.bannerSeriesSubLabel.textContent = `${ch.seriesName || ch.group}`;
+                dom.bannerPlayNextBtn.classList.add('hidden');
+                return;
+            }
+
+            dom.bannerPlayNextBtn.classList.remove('hidden');
+            const ep = nextInfo.episode;
+            const sStr = String(ep.seasonNum).padStart(2, '0');
+            const eStr = String(ep.episodeNum).padStart(2, '0');
+            const epName = ep.episodeTitle || `Episódio ${eStr}`;
+
+            dom.bannerNextEpisodeLabel.textContent = `T${sStr} • E${eStr} — ${epName}`;
+            dom.bannerSeriesSubLabel.textContent = `${ch.seriesName || ch.group} (Atual: T${String(ch.seasonNum || 1).padStart(2, '0')}E${String(ch.episodeNum || 1).padStart(2, '0')})`;
+
+            if (nextInfo.isNewSeason) {
+                dom.seriesPlaybackBanner.className = 'rounded-2xl p-3.5 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg bg-gradient-to-r from-amber-500/15 via-brand-500/15 to-dark-900 border-amber-400/50';
+                dom.bannerNewSeasonBadge.classList.remove('hidden');
+                dom.bannerNewSeasonText.textContent = `🎉 Nova Temporada! Indo para a Temporada ${ep.seasonNum} — Episódio ${ep.episodeNum}: ${epName}`;
+            } else {
+                dom.seriesPlaybackBanner.className = 'rounded-2xl p-3.5 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg bg-dark-900 border-brand-500/30';
+                dom.bannerNewSeasonBadge.classList.add('hidden');
+            }
+        }
+
+        function showNextEpisodeOverlay(startCountdown = false) {
+            const nextInfo = state.nextEpisodeInfo;
+            if (!nextInfo || !state.currentChannel) return;
+            if (!startCountdown && state.overlayDismissedForId === state.currentChannel.id) return;
+
+            const ep = nextInfo.episode;
+            const sStr = String(ep.seasonNum).padStart(2, '0');
+            const eStr = String(ep.episodeNum).padStart(2, '0');
+            const epName = ep.episodeTitle || `Episódio ${eStr}`;
+
+            dom.overlayNextEpTitle.textContent = `T${sStr} • E${eStr} — ${epName}`;
+
+            if (nextInfo.isNewSeason) {
+                dom.overlaySeasonAlert.classList.remove('hidden');
+                dom.overlaySeasonAlertText.textContent = `🎉 Nova Temporada! Temporada ${ep.seasonNum} — ${epName}`;
+            } else {
+                dom.overlaySeasonAlert.classList.add('hidden');
+            }
+
+            dom.nextEpisodeOverlay.classList.remove('hidden');
+
+            if (!state.autoNextEnabled) {
+                dom.overlayCountdownText.textContent = 'Pulo automático desativado (clique para avançar)';
+                return;
+            }
+
+            if (!startCountdown) {
+                dom.overlayCountdownText.textContent = 'Próximo episódio pronto ao terminar';
+                return;
+            }
+
+            if (state.countdownStartedForId === state.currentChannel.id) return;
+            state.countdownStartedForId = state.currentChannel.id;
+            state.autoNextCountdown = 5;
+            dom.overlayCountdownText.textContent = `Iniciando próximo episódio em ${state.autoNextCountdown}s...`;
+
+            clearInterval(state.autoNextTimer);
+            state.autoNextTimer = setInterval(() => {
+                if (!state.autoNextEnabled) {
+                    clearInterval(state.autoNextTimer);
+                    dom.overlayCountdownText.textContent = 'Pulo automático desativado';
+                    return;
+                }
+                state.autoNextCountdown -= 1;
+                if (state.autoNextCountdown <= 0) {
+                    clearInterval(state.autoNextTimer);
+                    playNextEpisodeNow();
+                } else {
+                    dom.overlayCountdownText.textContent = `Iniciando próximo episódio em ${state.autoNextCountdown}s...`;
+                }
+            }, 1000);
+        }
+
+        function hideNextEpisodeOverlay() {
+            clearInterval(state.autoNextTimer);
+            state.autoNextTimer = null;
+            dom.nextEpisodeOverlay.classList.add('hidden');
+        }
+
+        function playNextEpisodeNow() {
+            if (!state.nextEpisodeInfo) return;
+            const nextEp = state.nextEpisodeInfo.episode;
+            hideNextEpisodeOverlay();
+            playChannel(nextEp);
+        }
+
+        function updateAutoNextButtonUI() {
+            if (state.autoNextEnabled) {
+                dom.toggleAutoNextBtn.className = 'px-3 py-2 rounded-xl bg-brand-600/20 hover:bg-brand-600/30 border border-brand-500/40 text-brand-300 text-xs font-semibold transition-all flex items-center gap-1.5';
+                dom.autoNextDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                dom.toggleAutoNextText.textContent = 'Pulo Auto: ON';
+                if (dom.settingsAutoNextSwitch) {
+                    dom.settingsAutoNextSwitch.className = 'px-3.5 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold shrink-0 transition-all';
+                    dom.settingsAutoNextSwitch.textContent = 'Ativado';
+                }
+            } else {
+                dom.toggleAutoNextBtn.className = 'px-3 py-2 rounded-xl bg-dark-800 hover:bg-dark-700 border border-dark-700 text-zinc-400 text-xs font-semibold transition-all flex items-center gap-1.5';
+                dom.autoNextDot.className = 'w-2 h-2 rounded-full bg-zinc-500';
+                dom.toggleAutoNextText.textContent = 'Pulo Auto: OFF';
+                if (dom.settingsAutoNextSwitch) {
+                    dom.settingsAutoNextSwitch.className = 'px-3.5 py-2 rounded-xl bg-dark-800 border border-dark-700 text-zinc-400 text-xs font-bold shrink-0 transition-all';
+                    dom.settingsAutoNextSwitch.textContent = 'Desativado';
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 9. MOTOR DO PLAYER (HLS PADRÃO ANTI-TRAVAMENTO + CACHE DE BUFFER)
+         * ============================================================================
+         */
+        function destroyActivePlayers() {
+            clearInterval(state.bufferMonitorTimer);
+            state.bufferMonitorTimer = null;
+            state.isPreBuffering = false;
+
+            if (state.hlsInstance) {
+                try { state.hlsInstance.destroy(); } catch (e) {}
+                state.hlsInstance = null;
+            }
+            if (state.mpegtsPlayer) {
+                try {
+                    state.mpegtsPlayer.pause();
+                    state.mpegtsPlayer.unload();
+                    state.mpegtsPlayer.detachMediaElement();
+                    state.mpegtsPlayer.destroy();
+                } catch (e) {}
+                state.mpegtsPlayer = null;
+            }
+        }
+
+        function setCornerIndicator(visible, text = '', stateType = 'connecting') {
+            if (!visible) {
+                dom.playerCornerIndicator.classList.add('hidden');
+                return;
+            }
+            dom.cornerText.textContent = text;
+            dom.cornerDot.className = `w-2 h-2 rounded-full ${
+                stateType === 'live' ? 'bg-emerald-400' : stateType === 'reconnecting' ? 'bg-amber-400 animate-pulse' : 'bg-brand-400 animate-ping'
+            }`;
+            dom.playerCornerIndicator.classList.remove('hidden');
+        }
+
+        function setBottomStatus(type, text) {
+            dom.statusText.textContent = text;
+            if (type === 'live') {
+                dom.statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+                dom.statusDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+            } else if (type === 'connecting') {
+                dom.statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-brand-500/15 text-brand-400 border border-brand-500/30';
+                dom.statusDot.className = 'w-1.5 h-1.5 rounded-full bg-brand-400 animate-ping';
+            } else {
+                dom.statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30';
+                dom.statusDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+            }
+        }
+
+        function getBufferedAheadSeconds(video) {
+            if (!video || !video.buffered || video.buffered.length === 0) return 0;
+            const current = video.currentTime;
+            for (let i = 0; i < video.buffered.length; i++) {
+                if (current >= video.buffered.start(i) - 0.5 && current <= video.buffered.end(i)) {
+                    return Math.max(0, video.buffered.end(i) - current);
+                }
+            }
+            return 0;
+        }
+
+        function startBufferMonitor(isLiveStream) {
+            clearInterval(state.bufferMonitorTimer);
+            const video = dom.videoPlayer;
+            const targetCache = state.bufferSeconds;
+            const initialWarmupTarget = isLiveStream && targetCache > 0 ? Math.min(targetCache * 0.45, 3.5) : 0;
+            const warmupStart = Date.now();
+            state.isPreBuffering = initialWarmupTarget > 0;
+
+            state.bufferMonitorTimer = setInterval(() => {
+                const ahead = getBufferedAheadSeconds(video);
+                dom.bufferHealthText.textContent = `Buffer: ${ahead.toFixed(1)}s`;
+
+                if (ahead >= Math.max(2, targetCache * 0.6)) {
+                    dom.bufferHealthBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+                    dom.bufferHealthDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+                } else if (ahead > 0.5) {
+                    dom.bufferHealthBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30';
+                    dom.bufferHealthDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+                } else {
+                    dom.bufferHealthBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-dark-900 text-zinc-400 border border-dark-800';
+                    dom.bufferHealthDot.className = 'w-1.5 h-1.5 rounded-full bg-zinc-500';
+                }
+
+                if (state.isPreBuffering) {
+                    const elapsed = (Date.now() - warmupStart) / 1000;
+                    if (ahead >= initialWarmupTarget || elapsed >= 4.0) {
+                        state.isPreBuffering = false;
+                        video.playbackRate = 1.0;
+                        video.play().catch(() => {});
+                    } else {
+                        setCornerIndicator(true, `Pré-carregando cache: ${ahead.toFixed(1)}s / ${initialWarmupTarget.toFixed(1)}s`, 'connecting');
+                    }
+                } else if (isLiveStream && targetCache > 0 && !video.paused) {
+                    const maxAllowed = targetCache + 6;
+                    if (ahead > maxAllowed && video.playbackRate === 1.0) video.playbackRate = 1.04;
+                    else if (ahead <= targetCache + 2 && video.playbackRate !== 1.0) video.playbackRate = 1.0;
+                }
+            }, 300);
+        }
+
+        function convertTsToHlsUrl(url) {
+            if (/\.ts(\?|$)/i.test(url)) return url.replace(/\.ts(\?|$)/i, '.m3u8$1');
+            if (/\/live\/[^/]+\/[^/]+\/\d+$/i.test(url)) return `${url}.m3u8`;
+            const rootMatch = url.match(/^(https?:\/\/[^/]+)\/([^/]+)\/([^/]+)\/(\d+)$/i);
+            if (rootMatch) return `${rootMatch[1]}/live/${rootMatch[2]}/${rootMatch[3]}/${rootMatch[4]}.m3u8`;
+            return url;
+        }
+
+        function updateEngineButtonUI() {
+            const current = ENGINE_SEQUENCE.find(e => e.id === state.engineMode) || ENGINE_SEQUENCE[0];
+            dom.engineBadgeDot.textContent = current.badge;
+            dom.cycleEngineBtn.title = `Motor atual: ${current.label} (Clique para alternar)`;
+            dom.activeEngineLabel.textContent = `Motor: ${current.badge}`;
+            if (dom.settingsEngineSelect) dom.settingsEngineSelect.value = state.engineMode;
+        }
+
+        function playChannel(channel, overrideEngine = null, resumeAtSeconds = null) {
+            if (!channel || !channel.url) return;
+
+            state.currentChannel = channel;
+            state.overlayDismissedForId = null;
+            state.countdownStartedForId = null;
+
+            if (resumeAtSeconds === null && channel.contentType !== 'live') {
+                const saved = state.watchProgress[getProgressKey(channel)];
+                state.pendingResumeTime = saved && saved.currentTime > 10 ? saved.currentTime : 0;
+            } else {
+                state.pendingResumeTime = resumeAtSeconds || 0;
+            }
+
+            dom.playerSection.classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            const exactUrl = channel.url.trim();
+            const isVod = channel.contentType === 'movie' || channel.contentType === 'series' || /\.(mp4|mkv|avi|mov)(\?|$)/i.test(exactUrl);
+
+            const fallbackLogo = `https://placehold.co/100x140/18181c/818cf8?text=${encodeURIComponent(channel.name.substring(0, 2).toUpperCase())}`;
+            dom.currentChannelLogo.src = channel.logo || fallbackLogo;
+            dom.currentChannelName.textContent = channel.name;
+            dom.currentChannelGroup.textContent = channel.contentType === 'series'
+                ? `Série: ${channel.seriesName || channel.group} • Temporada ${channel.seasonNum || 1} • Episódio ${channel.episodeNum || 1}`
+                : `Categoria: ${channel.group}`;
+
+            updateCurrentWatchedUI();
+            updateSeriesPlaybackUI();
+            updatePrevNextState();
+            destroyActivePlayers();
+
+            const video = dom.videoPlayer;
+            video.pause();
+            video.playbackRate = 1.0;
+            video.removeAttribute('src');
+            video.load();
+
+            let chosenEngine = overrideEngine;
+            if (!chosenEngine) {
+                if (isVod && /\.(mp4|mkv|avi|mov)(\?|$)/i.test(exactUrl)) chosenEngine = 'native';
+                else if (state.engineMode === 'auto') chosenEngine = isVod ? 'native' : 'hls';
+                else chosenEngine = state.engineMode;
+            }
+
+            dom.activeEngineLabel.textContent = `Motor: ${chosenEngine.toUpperCase()}`;
+            setBottomStatus('connecting', 'Conectando');
+            setCornerIndicator(true, 'Conectando...', 'connecting');
+            startBufferMonitor(!isVod);
+
+            const targetCache = state.bufferSeconds;
+
+            if (chosenEngine === 'hls') {
+                const hlsUrl = convertTsToHlsUrl(exactUrl);
+                if (typeof Hls !== 'undefined' && Hls.isSupported()) {
+                    const hls = new Hls({
+                        enableWorker: true,
+                        lowLatencyMode: targetCache <= 4,
+                        backBufferLength: 15,
+                        maxBufferLength: Math.max(8, targetCache + 6),
+                        maxMaxBufferLength: Math.max(20, targetCache * 2 + 10),
+                        liveSyncDuration: Math.max(2, targetCache),
+                        liveMaxLatencyDuration: Math.max(8, targetCache + 10),
+                        fragLoadingMaxRetry: 4,
+                        manifestLoadingMaxRetry: 3
+                    });
+                    state.hlsInstance = hls;
+                    hls.loadSource(hlsUrl);
+                    hls.attachMedia(video);
+                    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                        if (!state.isPreBuffering) video.play().catch(() => {});
+                    });
+                    hls.on(Hls.Events.ERROR, (event, data) => {
+                        if (data.fatal) {
+                            if (!overrideEngine && (state.engineMode === 'hls' || state.engineMode === 'auto')) {
+                                playChannel(channel, 'ts', state.pendingResumeTime);
+                            } else {
+                                setBottomStatus('reconnecting', 'Reconectando');
+                            }
+                        }
+                    });
+                    return;
+                } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                    video.src = hlsUrl;
+                    if (!state.isPreBuffering) video.play().catch(() => {});
+                    return;
+                }
+            }
+
+            if (chosenEngine === 'ts') {
+                if (typeof mpegts !== 'undefined' && mpegts.getFeatureList().mseLivePlayback) {
+                    const player = mpegts.createPlayer({
+                        type: 'mpegts',
+                        isLive: !isVod,
+                        url: exactUrl
+                    }, {
+                        enableWorker: true,
+                        enableStashBuffer: targetCache > 0,
+                        stashInitialSize: targetCache > 0 ? Math.min(2048, Math.max(384, targetCache * 128)) : 128,
+                        liveBufferLatencyChasing: targetCache === 0,
+                        liveBufferLatencyMaxLatency: Math.max(3, targetCache + 4),
+                        liveBufferLatencyMinRemain: Math.max(1, targetCache)
+                    });
+                    state.mpegtsPlayer = player;
+                    player.attachMediaElement(video);
+                    player.load();
+                    player.on(mpegts.Events.ERROR, () => {
+                        if (!overrideEngine && (state.engineMode === 'ts' || state.engineMode === 'auto')) {
+                            playChannel(channel, 'native', state.pendingResumeTime);
+                        } else {
+                            setBottomStatus('reconnecting', 'Reconectando');
+                        }
+                    });
+                    if (!state.isPreBuffering) video.play().catch(() => {});
+                    return;
+                }
+            }
+
+            video.src = exactUrl;
+            video.play().catch(() => {});
+        }
+
+        function closePlayerToCatalog() {
+            hideNextEpisodeOverlay();
+            destroyActivePlayers();
+            dom.videoPlayer.pause();
+            dom.videoPlayer.removeAttribute('src');
+            dom.videoPlayer.load();
+            state.currentChannel = null;
+            dom.playerSection.classList.add('hidden');
+            renderCatalogView();
+        }
+
+        // Eventos nativos do elemento <video>
+        dom.videoPlayer.addEventListener('loadedmetadata', () => {
+            if (state.pendingResumeTime > 0 && isFinite(dom.videoPlayer.duration)) {
+                const safeSeek = Math.min(state.pendingResumeTime, Math.max(0, dom.videoPlayer.duration - 5));
+                if (safeSeek > 0) dom.videoPlayer.currentTime = safeSeek;
+                state.pendingResumeTime = 0;
+            }
+        });
+
+        dom.videoPlayer.addEventListener('playing', () => {
+            setBottomStatus('live', 'Reproduzindo');
+            setCornerIndicator(false);
+        });
+
+        dom.videoPlayer.addEventListener('waiting', () => {
+            setBottomStatus('connecting', 'Carregando buffer');
+            setCornerIndicator(true, 'Carregando buffer...', 'connecting');
+        });
+
+        dom.videoPlayer.addEventListener('timeupdate', () => {
+            const video = dom.videoPlayer;
+            recordPlaybackProgress(video);
+
+            if (state.currentChannel?.contentType === 'series' && state.nextEpisodeInfo && isFinite(video.duration) && video.duration > 30) {
+                const remaining = video.duration - video.currentTime;
+                if (remaining <= 15 && remaining > 3) {
+                    showNextEpisodeOverlay(false);
+                } else if (remaining <= 3 && remaining > 0) {
+                    showNextEpisodeOverlay(true);
+                }
+            }
+        });
+
+        dom.videoPlayer.addEventListener('ended', () => {
+            if (state.currentChannel && state.currentChannel.contentType !== 'live') {
+                setItemWatched(state.currentChannel, true, true);
+            }
+            if (state.currentChannel?.contentType === 'series' && state.nextEpisodeInfo) {
+                showNextEpisodeOverlay(true);
+            }
+        });
+
+        function setActiveNavigation(nav, closeDrawer = false) {
+            state.activeNav = nav;
+            state.selectedCategory = 'ALL';
+
+            dom.navTabBtns.forEach(btn => {
+                btn.className = btn.dataset.nav === nav
+                    ? 'nav-tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 text-white shadow transition-all'
+                    : 'nav-tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition-all';
+            });
+
+            dom.drawerNavBtns.forEach(btn => {
+                const isActive = btn.dataset.nav === nav;
+                btn.className = isActive
+                    ? 'drawer-nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold bg-brand-600 text-white shadow transition-all'
+                    : 'drawer-nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium text-zinc-300 hover:bg-dark-800 transition-all';
+                const badge = btn.querySelector('span:last-child');
+                if (badge) {
+                    badge.className = isActive
+                        ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/20 text-white'
+                        : 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-dark-800 text-zinc-400';
+                }
+            });
+
+            renderDrawerCategories();
+            renderCatalogView();
+            if (closeDrawer) closeNavDrawer();
+        }
+
+        function syncSearchQuery(value) {
+            state.searchQuery = value;
+            if (dom.searchInput.value !== value) dom.searchInput.value = value;
+            if (dom.drawerSearchInput.value !== value) dom.drawerSearchInput.value = value;
+            dom.clearSearchBtn.classList.toggle('hidden', !value);
+            dom.drawerClearSearchBtn.classList.toggle('hidden', !value);
+        }
+
+        dom.openDrawerBtn.addEventListener('click', openNavDrawer);
+        dom.closeDrawerBtn.addEventListener('click', closeNavDrawer);
+        dom.drawerBackdrop.addEventListener('click', closeNavDrawer);
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && state.isDrawerOpen) closeNavDrawer();
+        });
+
+        dom.navTabBtns.forEach(btn => btn.addEventListener('click', () => setActiveNavigation(btn.dataset.nav, false)));
+        dom.drawerNavBtns.forEach(btn => btn.addEventListener('click', () => setActiveNavigation(btn.dataset.nav, true)));
+
+        dom.drawerResetCategoryBtn.addEventListener('click', () => {
+            state.selectedCategory = 'ALL';
+            renderDrawerCategories();
+            renderCatalogView();
+            closeNavDrawer();
+        });
+
+        dom.clearActiveFilterBtn.addEventListener('click', () => {
+            state.selectedCategory = 'ALL';
+            renderDrawerCategories();
+            renderCatalogView();
+        });
+
+        dom.brandHomeBtn.addEventListener('click', () => {
+            if (!dom.playerSection.classList.contains('hidden')) closePlayerToCatalog();
+            setActiveNavigation('all', false);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        dom.backToCatalogBtn.addEventListener('click', closePlayerToCatalog);
+
+        let searchTimer = null;
+        dom.searchInput.addEventListener('input', (e) => {
+            syncSearchQuery(e.target.value);
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => renderCatalogView(), 180);
+        });
+
+        dom.drawerSearchInput.addEventListener('input', (e) => {
+            syncSearchQuery(e.target.value);
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => renderCatalogView(), 180);
+        });
+
+        dom.clearSearchBtn.addEventListener('click', () => {
+            syncSearchQuery('');
+            renderCatalogView();
+        });
+
+        dom.drawerClearSearchBtn.addEventListener('click', () => {
+            syncSearchQuery('');
+            renderCatalogView();
+        });
+
+        dom.cycleEngineBtn.addEventListener('click', () => {
+            const idx = ENGINE_SEQUENCE.findIndex(e => e.id === state.engineMode);
+            const next = ENGINE_SEQUENCE[(idx + 1) % ENGINE_SEQUENCE.length];
+            state.engineMode = next.id;
+            localStorage.setItem('megaview_engine', next.id);
+            updateEngineButtonUI();
+            showToast(`Motor alterado: ${next.label}`, 'info');
+            if (state.currentChannel) playChannel(state.currentChannel, null, dom.videoPlayer.currentTime || 0);
+        });
+
+        dom.settingsEngineSelect.addEventListener('change', (e) => {
+            state.engineMode = e.target.value;
+            localStorage.setItem('megaview_engine', state.engineMode);
+            updateEngineButtonUI();
+            showToast('Motor padrão salvo!', 'info');
+            if (state.currentChannel) playChannel(state.currentChannel, null, dom.videoPlayer.currentTime || 0);
+        });
+
+        dom.bufferCacheSelect.addEventListener('change', (e) => {
+            state.bufferSeconds = Number(e.target.value);
+            localStorage.setItem('megaview_buffer', String(state.bufferSeconds));
+            if (dom.bufferValueBadge) dom.bufferValueBadge.textContent = `${state.bufferSeconds}s`;
+            showToast(`Cache antecipado: ${state.bufferSeconds}s`, 'info');
+            if (state.currentChannel) playChannel(state.currentChannel, null, dom.videoPlayer.currentTime || 0);
+        });
+
+        dom.themeChoiceBtns.forEach(btn => {
+            btn.addEventListener('click', () => applyTheme(btn.dataset.themeChoice, true));
+        });
+
+        function toggleAutoNextPreference() {
+            state.autoNextEnabled = !state.autoNextEnabled;
+            localStorage.setItem(AUTO_NEXT_STORAGE_KEY, String(state.autoNextEnabled));
+            updateAutoNextButtonUI();
+            if (!state.autoNextEnabled) {
+                clearInterval(state.autoNextTimer);
+                dom.overlayCountdownText.textContent = 'Pulo automático desativado';
+            }
+            showToast(state.autoNextEnabled ? 'Pulo automático ativado' : 'Pulo automático desativado', 'info');
+        }
+
+        dom.toggleAutoNextBtn.addEventListener('click', toggleAutoNextPreference);
+        dom.settingsAutoNextSwitch.addEventListener('click', toggleAutoNextPreference);
+
+        dom.toggleWatchedBtn.addEventListener('click', () => {
+            if (state.currentChannel) setItemWatched(state.currentChannel, !isItemWatched(state.currentChannel));
+        });
+
+        dom.bannerPlayNextBtn.addEventListener('click', playNextEpisodeNow);
+        dom.overlayPlayNextNowBtn.addEventListener('click', playNextEpisodeNow);
+        dom.overlayCancelAutoBtn.addEventListener('click', () => {
+            if (state.currentChannel) state.overlayDismissedForId = state.currentChannel.id;
+            hideNextEpisodeOverlay();
+        });
+        dom.dismissNextOverlayBtn.addEventListener('click', () => {
+            if (state.currentChannel) state.overlayDismissedForId = state.currentChannel.id;
+            hideNextEpisodeOverlay();
+        });
+
+        dom.clearContinueBtn.addEventListener('click', () => {
+            state.watchProgress = {};
+            saveJsonStorage(PROGRESS_STORAGE_KEY, {});
+            renderContinueWatching();
+            renderHeroBanner();
+            showToast('Histórico "Continue Onde Parou" limpo', 'info');
+        });
+
+        dom.copyStreamUrlBtn.addEventListener('click', () => {
+            if (!state.currentChannel) return;
+            const tempInput = document.createElement('input');
+            tempInput.value = state.currentChannel.url;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('Link copiado!', 'success');
+        });
+
+        dom.openExternalBtn.addEventListener('click', () => {
+            if (!state.currentChannel) return;
+            const url = state.currentChannel.url;
+            const a = document.createElement('a');
+            a.href = `vlc://${url}`;
+            a.click();
+            window.open(url, '_blank', 'noopener,noreferrer');
+        });
+
+        function updatePrevNextState() {
+            if (!state.currentChannel) {
+                dom.prevChannelBtn.disabled = true;
+                dom.nextChannelBtn.disabled = true;
+                return;
+            }
+            if (state.currentChannel.contentType === 'series') {
+                dom.prevChannelBtn.disabled = true;
+                dom.nextChannelBtn.disabled = !state.nextEpisodeInfo;
+                return;
+            }
+            const list = state.allChannels.filter(c => c.contentType === state.currentChannel.contentType);
+            const idx = list.findIndex(c => c.id === state.currentChannel.id);
+            dom.prevChannelBtn.disabled = idx <= 0;
+            dom.nextChannelBtn.disabled = idx === -1 || idx >= list.length - 1;
+        }
+
+        dom.prevChannelBtn.addEventListener('click', () => {
+            if (!state.currentChannel) return;
+            const list = state.allChannels.filter(c => c.contentType === state.currentChannel.contentType);
+            const idx = list.findIndex(c => c.id === state.currentChannel.id);
+            if (idx > 0) playChannel(list[idx - 1]);
+        });
+
+        dom.nextChannelBtn.addEventListener('click', () => {
+            if (state.currentChannel?.contentType === 'series' && state.nextEpisodeInfo) {
+                playNextEpisodeNow();
+                return;
+            }
+            if (!state.currentChannel) return;
+            const list = state.allChannels.filter(c => c.contentType === state.currentChannel.contentType);
+            const idx = list.findIndex(c => c.id === state.currentChannel.id);
+            if (idx !== -1 && idx < list.length - 1) playChannel(list[idx + 1]);
+        });
+
+        dom.loadMoreRowsBtn.addEventListener('click', renderMoreCategoryRows);
+
+        // Modal de Série
+        dom.closeSeriesModalBtn.addEventListener('click', () => dom.seriesDetailModal.classList.add('hidden'));
+        dom.modalSeasonSelect.addEventListener('change', (e) => {
+            state.modalSeason = parseInt(e.target.value, 10) || 1;
+            renderModalEpisodesList();
+        });
+
+        // Modal de Configurações (Abas: url, theme, buffer)
+        function openModal(tab = 'url') {
+            dom.importModal.classList.remove('hidden');
+            dom.modalFeedback.classList.add('hidden');
+            state.activeTab = tab;
+            dom.tabBtns.forEach(b => {
+                b.className = b.dataset.tab === tab
+                    ? 'tab-btn py-2 px-3 rounded-lg text-xs font-semibold bg-brand-600 text-white shadow'
+                    : 'tab-btn py-2 px-3 rounded-lg text-xs font-medium text-zinc-400 hover:text-zinc-200';
+            });
+            dom.tabContents.forEach(c => c.classList.toggle('hidden', c.id !== `tab-${tab}`));
+            dom.processM3uBtn.textContent = tab === 'url' ? 'Salvar & Carregar' : 'Concluir';
+        }
+
+        dom.openModalBtn.addEventListener('click', () => openModal('url'));
+        dom.emptyConnectBtn.addEventListener('click', () => openModal('url'));
+        dom.closeModalBtn.addEventListener('click', () => dom.importModal.classList.add('hidden'));
+        dom.cancelModalBtn.addEventListener('click', () => dom.importModal.classList.add('hidden'));
+        dom.tabBtns.forEach(btn => btn.addEventListener('click', () => openModal(btn.dataset.tab)));
+
+        dom.processM3uBtn.addEventListener('click', async () => {
+            if (state.activeTab !== 'url') {
+                dom.importModal.classList.add('hidden');
+                showToast('Configurações salvas!', 'success');
+                return;
+            }
+
+            const urlVal = dom.m3uUrlInput.value.trim();
+            const file = dom.m3uFileInput.files[0];
+            const textVal = dom.m3uTextInput.value.trim();
+
+            if (urlVal) {
+                await loadFromUrl(urlVal, dom.modalConnMode.value);
+            } else if (file) {
+                const reader = new FileReader();
+                reader.onload = async (e) => {
+                    const parsed = parseM3U(e.target.result);
+                    if (parsed.length === 0) {
+                        dom.modalFeedback.textContent = 'Nenhum item #EXTINF válido encontrado no arquivo.';
+                        dom.modalFeedback.className = 'p-3 rounded-xl text-xs font-medium bg-red-500/10 border border-red-500/30 text-red-400';
+                        dom.modalFeedback.classList.remove('hidden');
+                        return;
+                    }
+                    applyDataset(parsed, []);
+                    await savePlaylistToCache(file.name, parsed, []);
+                    dom.importModal.classList.add('hidden');
+                    showToast(`${parsed.length} itens carregados!`, 'success');
+                };
+                reader.readAsText(file);
+            } else if (textVal) {
+                const parsed = parseM3U(textVal);
+                if (parsed.length === 0) {
+                    dom.modalFeedback.textContent = 'Nenhum item #EXTINF válido encontrado no texto.';
+                    dom.modalFeedback.className = 'p-3 rounded-xl text-xs font-medium bg-red-500/10 border border-red-500/30 text-red-400';
+                    dom.modalFeedback.classList.remove('hidden');
+                    return;
+                }
+                applyDataset(parsed, []);
+                await savePlaylistToCache('texto_m3u', parsed, []);
+                dom.importModal.classList.add('hidden');
+                showToast(`${parsed.length} itens carregados!`, 'success');
+            } else {
+                dom.modalFeedback.textContent = 'Informe o endereço do servidor, selecione um arquivo .m3u ou cole o texto.';
+                dom.modalFeedback.className = 'p-3 rounded-xl text-xs font-medium bg-amber-500/10 border border-amber-500/30 text-amber-300';
+                dom.modalFeedback.classList.remove('hidden');
+            }
+        });
+
+        dom.m3uFileInput.addEventListener('change', (e) => {
+            if (e.target.files[0]) {
+                dom.selectedFileName.textContent = e.target.files[0].name;
+                dom.m3uUrlInput.value = '';
+            }
+        });
+
+        dom.clearCacheBtn.addEventListener('click', async () => {
+            await clearPlaylistCache();
+            dom.m3uUrlInput.value = '';
+            state.allChannels = [];
+            state.seriesCatalog = [];
+            state.seriesMap.clear();
+            updateDrawerCounts();
+            renderDrawerCategories();
+            renderCatalogView();
+            showToast('Cache da lista limpo', 'info');
+        });
+
+        function loadDemoCatalog() {
+            const demo = `#EXTM3U
+#EXTINF:-1 group-title="Canais Ao Vivo",Big Buck Bunny TV (Ao Vivo)
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
+#EXTINF:-1 group-title="Filmes em Alta",Tears of Steel (Filme)
+https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8
+#EXTINF:-1 group-title="Séries Originais",Aventura Espacial S01E01 - O Início
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
+#EXTINF:-1 group-title="Séries Originais",Aventura Espacial S02E01 - Novo Horizonte
+https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8`;
+            applyDataset(parseM3U(demo), []);
+            dom.importModal.classList.add('hidden');
+            showToast('Catálogo demo carregado!', 'success');
+        }
+
+        dom.emptyDemoBtn.addEventListener('click', loadDemoCatalog);
+        dom.modalDemoBtn.addEventListener('click', loadDemoCatalog);
+
+        // Inicialização limpa (sem URL padrão pré-carregada)
+        window.addEventListener('DOMContentLoaded', async () => {
+            applyTheme(state.theme, false);
+            dom.bufferCacheSelect.value = String(state.bufferSeconds);
+            if (dom.bufferValueBadge) dom.bufferValueBadge.textContent = `${state.bufferSeconds}s`;
+            updateEngineButtonUI();
+            updateAutoNextButtonUI();
+
+            const savedUrl = localStorage.getItem('megaview_last_url') || '';
+            dom.m3uUrlInput.value = savedUrl;
+            if (savedUrl) state.xtreamCreds = extractXtreamCredentials(savedUrl);
+
+            const cached = await loadPlaylistFromCache();
+            if (cached && Array.isArray(cached.channels) && (cached.channels.length > 0 || (cached.xtreamSeriesList && cached.xtreamSeriesList.length > 0))) {
+                applyDataset(cached.channels, cached.xtreamSeriesList || []);
+            } else if (savedUrl && /^https?:\/\//i.test(savedUrl)) {
+                await loadFromUrl(savedUrl, 'direct');
+            } else {
+                renderCatalogView();
+            }
+        });
+
+        /**
+         * ============================================================================
+         * 10. INTEGRAÇÃO NATIVA ANDROID (BOTÃO VOLTAR + TELA ATIVA NO VÍDEO)
+         * ============================================================================
+         */
+        let wakeLockSentinel = null;
+
+        async function toggleScreenWakeLock(keepAwake) {
+            try {
+                if (keepAwake && 'wakeLock' in navigator && !wakeLockSentinel) {
+                    wakeLockSentinel = await navigator.wakeLock.request('screen');
+                    wakeLockSentinel.addEventListener('release', () => {
+                        wakeLockSentinel = null;
+                    });
+                } else if (!keepAwake && wakeLockSentinel) {
+                    await wakeLockSentinel.release();
+                    wakeLockSentinel = null;
+                }
+            } catch (e) {}
+        }
+
+        dom.videoPlayer.addEventListener('play', () => toggleScreenWakeLock(true));
+        dom.videoPlayer.addEventListener('pause', () => toggleScreenWakeLock(false));
+        dom.videoPlayer.addEventListener('ended', () => toggleScreenWakeLock(false));
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && !dom.videoPlayer.paused) {
+                toggleScreenWakeLock(true);
+            }
+        });
+
+        function registerAndroidBackButton() {
+            const appPlugin = window.Capacitor?.Plugins?.App;
+            if (!appPlugin || window.__megaviewBackRegistered) return;
+            window.__megaviewBackRegistered = true;
+
+            appPlugin.addListener('backButton', () => {
+                if (!dom.importModal.classList.contains('hidden')) {
+                    dom.importModal.classList.add('hidden');
+                } else if (!dom.seriesDetailModal.classList.contains('hidden')) {
+                    dom.seriesDetailModal.classList.add('hidden');
+                } else if (state.isDrawerOpen) {
+                    closeNavDrawer();
+                } else if (!dom.playerSection.classList.contains('hidden')) {
+                    closePlayerToCatalog();
+                } else {
+                    appPlugin.minimizeApp();
+                }
+            });
+        }
+
+        window.addEventListener('DOMContentLoaded', registerAndroidBackButton);
+        document.addEventListener('deviceready', registerAndroidBackButton);
+    </script>
+</body>
+</html>

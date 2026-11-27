@@ -1,0 +1,17 @@
+{
+  "name": "megaview-iptv",
+  "version": "1.0.0",
+  "description": "MegaView IPTV Player Android App (Capacitor)",
+  "private": true,
+  "scripts": {
+    "android:init": "npx cap add android && node scripts/patch-manifest.js && npx cap sync android",
+    "android:sync": "node scripts/patch-manifest.js && npx cap sync android",
+    "android:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/app": "^6.0.1",
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  }
+}
